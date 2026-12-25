@@ -26,7 +26,8 @@ nicht `main`; das gilt auch für den automatischen Bau.
 ## Entscheidungen
 - **LovyanGFX statt TFT_eSPI:** Gezeichnet wird mit eigenem Code in einen RGB565-Bildspeicher, die Bibliothek schiebt nur
   das fertige Bild aufs Display. LovyanGFX ist mit diesem Board bewährt und braucht keine Pin-Einstellungen über Build-Flags.
-- **Schrift Barlow Semi Condensed (SIL OFL):** Die Vorlage bettet Agency FB ein, eine kommerzielle Schrift. Nicht übernehmen.
+- **Schrift Raleway (SIL OFL)** auf Wunsch wie in der Weboberfläche, mit gleich hohen Ziffern (`lnum`) und vergrößertem
+  Gradzeichen. Die Vorlage bettet Agency FB ein, eine kommerzielle Schrift. Nicht übernehmen.
 - **Symbole selbst gezeichnet** (`icons.cpp`): Für die Symbole der Vorlage ist keine Herkunft angegeben. Nicht übernehmen.
 - Intern immer °C, km/h, hPa, mm, UTC; umgerechnet wird erst beim Anzeigen.
 - **Ruhiges Raster:** „Jetzt“ hat vier gleich breite Kacheln, daneben eine kleine Tabelle; „24 Stunden“ beschriftet nur

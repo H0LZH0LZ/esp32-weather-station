@@ -68,8 +68,8 @@ static void viewNow(Canvas& c, const Theme& t, const Weather& w, const Options& 
   fmtTemp(a, sizeof a, n.temp, o);
   if (char* degree = strstr(a, "°")) *degree = 0;
   const int digits = COL_TEMP + c.text(COL_TEMP, 89, FONT_HUGE, a, t.text);
-  c.disc(digits + 8, 38, 7, t.text);
-  c.disc(digits + 8, 38, 4, t.bg);
+  c.disc(digits + 9, 45, 7, t.text);
+  c.disc(digits + 9, 45, 4, t.bg);
   c.text(COL_TEMP + 2, 109, FONT_TEXT, skyText(n.code, n.day, o.lang), t.text);
 
   row(c, t, 45, tr(o, "Gefühlt", "Feels"), n.feels, o);
@@ -293,7 +293,7 @@ static void viewSky(Canvas& c, const Theme& t, const Weather& w, const Options& 
   // Mond
   const double angle = moonAngle(nowUtc);
   drawMoon(c, t, 240, 62, 29, angle);
-  c.text(240, 110, FONT_TEXT, moonText(angle, o.lang), t.text, Align::Center);
+  c.text(240, 109, FONT_SMALL, moonText(angle, o.lang), t.text, Align::Center);
 
   const auto clock = [&](int64_t utc) {
     if (!known) { snprintf(a, sizeof a, "–"); return; }
@@ -332,7 +332,7 @@ void render(Canvas& c, View v, const Weather& w, const Options& o, int64_t nowUt
       viewDays(c, t, w, o, nowUtc, ms);
       break;
     case View::Sky:
-      header(c, t, w, o, nowUtc, tr(o, "Sonne und Mond", "Sun and moon"));
+      header(c, t, w, o, nowUtc, nullptr);                    // erklärt sich selbst, der Ortsname braucht den Platz
       viewSky(c, t, w, o, nowUtc);
       break;
     default:
