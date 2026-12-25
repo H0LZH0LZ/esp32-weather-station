@@ -1,309 +1,84 @@
-# Weather Micro Station for T-Display S3
+# Wetterstation
 
-A modular, high-performance weather display system for the LILYGO T-Display S3, featuring real-time weather data from OpenWeatherMap API with smooth animations and professional UI.
+🇩🇪 **Deutsch** · 🇬🇧 [English](README.en.md)
 
-![Hardware](https://img.shields.io/static/v1?label=Hardware&message=LilyGO%20T-Display%20S3&color=red)
-![ESP32-S3](https://img.shields.io/badge/ESP32-S3-blue)
-![Platform](https://img.shields.io/badge/Platform-PlatformIO-orange)
-![License](https://img.shields.io/badge/License-MIT-green)
+Wetter und Vorhersage auf dem **LILYGO T-Display-S3** (ESP32-S3): vier Ansichten, bis zu acht Orte,
+eingerichtet im Browser. Die Daten kommen von [Open-Meteo](https://open-meteo.com/), ohne API-Schlüssel und ohne Konto.
 
-![Lilygo T-Display-S3 Display](docs/images/weather-micro-station.JPEG)
+<p align="center"><img src="docs/img/vorschau.gif" width="480" alt="Die vier Ansichten der Wetterstation"></p>
 
-Inspired from Volos Projects (YouTube): [Let's make Cheap Internet Weather Station using LilyGo T-Display S3 and OpenWeatherMap.org](https://youtu.be/VntDY9Mg7T0?si=NuUndaefoagmdGl1)
+**Projektseite** mit Demo und Installation im Browser: <https://h0lzh0lz.github.io/esp32-weather-station/>
 
-## Features
+| Jetzt | 24 Stunden |
+|:---:|:---:|
+| <img src="docs/img/jetzt.png" width="320" alt="Jetzt"> | <img src="docs/img/24-stunden.png" width="320" alt="24 Stunden"> |
+| **7 Tage** | **Sonne und Mond** |
+| <img src="docs/img/tage.png" width="320" alt="7 Tage"> | <img src="docs/img/sonne-und-mond.png" width="320" alt="Sonne und Mond"> |
 
-- **Real-time Weather Data**: Fetches current weather from OpenWeatherMap API every 3 minutes
-- **Weather Icons**: Visual weather condition icons (18 different conditions) displayed on screen
-- **Smooth Animations**: 40 FPS scrolling ticker with professional transitions
-- **Modular Architecture**: Clean, maintainable code structure with separate classes
-- **Secure Credentials**: API keys and WiFi credentials stored in `secrets.h`
-- **Performance Optimized**: Font caching, message buffering, and memory management
-- **Brightness Control**: Hardware button support for display brightness adjustment
-- **Time Synchronization**: Automatic NTP sync every 30 minutes
-- **Error Recovery**: Robust WiFi reconnection and API error handling
+Alle Bilder zeigen Beispielwetter, gezeichnet vom Code der Firmware.
 
-## Quick Start
+> **Stand:** Firmware, Anzeige und Seiten sind am PC und im Browser geprüft, aber noch nicht auf einem
+> echten T-Display-S3 getestet.
 
-### Prerequisites
+## Installieren
 
-- LILYGO T-Display S3 board
-- PlatformIO IDE or Arduino IDE
-- OpenWeatherMap API key (free at [openweathermap.org](https://openweathermap.org/api))
+- **Im Browser:** [Projektseite](https://h0lzh0lz.github.io/esp32-weather-station/#installation) in Chrome oder Edge am
+  Computer öffnen, *Firmware installieren*. Bei einem Update *Gerät löschen* nicht ankreuzen, dann bleiben die Einstellungen erhalten.
+- **PlatformIO:** `pio run -t upload`
 
-### Installation
+Unterstützt wird nur das T-Display-S3 mit 1,9″-LCD (ST7789), nicht die AMOLED-, Pro- oder Long-Version.
 
-1. **Clone the repository:**
+## Einrichten
 
-   ```bash
-   git clone <repository-url>
-   cd weather-micro-station
-   ```
+1. Handy mit dem WLAN **Weather-Station** verbinden (ohne Passwort).
+2. `http://192.168.4.1` öffnen, unter **WLAN** das eigene Netz eintragen.
+3. Zurück im Heimnetz `http://weather-station.local` öffnen und unter **Orte** den Ort suchen.
 
-2. **Create secrets file:**
+## Bedienung
 
-   ```bash
-   cp include/secrets_template.h include/secrets.h
-   ```
+| Taste | Kurz | Lang (0,7 s) |
+|---|---|---|
+| BOOT | nächste Ansicht | WLAN-Info, Setup-WLAN öffnen |
+| KEY | nächster gespeicherter Ort | Helligkeit |
 
-3. **Configure your credentials in `include/secrets.h`:**
+Auf der Einstellungsseite: Orte, Ansichten und automatischer Wechsel, Einheiten (°C/°F, km/h, m/s, mph, 12/24 Stunden),
+dunkel, hell oder nach Sonnenstand, Helligkeit, Nachtabsenkung, bis zu 8 WLANs, Live-Bild, Status, Protokoll, Zurücksetzen.
+[Demo ohne Board](https://h0lzh0lz.github.io/esp32-weather-station/demo/)
 
-   ```c
-   #define OPENWEATHERMAP_API_KEY "your_api_key_here"
-   #define WIFI_SSID "your_wifi_network"
-   #define WIFI_PASSWORD "your_wifi_password"
-   #define OPENWEATHERMAP_CITY "Your_City"
-   ```
+Die Seite hat kein eigenes Passwort: Wer im selben WLAN ist, kann die Anzeige verstellen.
 
-4. **Build and upload:**
-
-   ```bash
-   pio run --target upload
-   ```
-
-## Architecture Overview
-
-### Project Structure
-
-```
-weather-micro-station/
-├── src/
-│   ├── main.cpp              # Main application entry point
-│   ├── config.h              # Configuration (timing, units, timezone)
-│   ├── weather_data.h        # Data structures and types
-│   ├── weather_display.h/cpp # Display management and UI rendering
-│   └── weather_api.h/cpp     # API client and network operations
-├── include/
-│   ├── secrets.h             # Secure credentials (not in git)
-│   ├── secrets_template.h    # Template for secure credentials
-│   ├── weather_icons.h       # Weather condition icons (RGB565)
-│   └── *.h                   # Font files
-├── docs/
-│   ├── execution_flow.md     # Detailed execution flow documentation
-│   └── images/               # Documentation images
-├── icons/                    # Source PNG files for weather icons
-├── SECURITY_SETUP.md         # Complete security configuration guide
-└── tools/
-    ├── generate_callgraph.py # Call graph generator
-    └── trace_functions.h     # Runtime function tracing
-```
-
-### Key Components
-
-| Component | Purpose | Key Features |
-|-----------|---------|--------------|
-| **WeatherDisplay** | UI rendering and animation | 40 FPS updates, font caching, scrolling ticker |
-| **WeatherAPI** | Network and API operations | HTTP client, JSON parsing, error handling |
-| **WeatherData** | Data structures | Weather info, display state, configuration |
-| **Main Loop** | Orchestration | Timing control, state management |
-
-## Execution Flow
-
-[View detail Weather Station Execution Flow Analysis](https://github.com/sfrechette/weather-micro-station/blob/master/docs/execution_flow.md)
-
-### Startup Sequence (10-15 seconds)
-
-```mermaid
-graph TD
-    A[Power On/Upload] --> B[Serial Init]
-    B --> C[Display Init]
-    C --> D[WiFi Connection]
-    D --> E[Time Sync]
-    E --> F[Show 'Fetching data...']
-    F --> G[Initial API Call]
-    G --> H[Update Display]
-    H --> I[Enter Main Loop]
-```
-
-### Main Loop (Continuous at 40Hz)
-
-```mermaid
-graph TD
-    A[Loop Start] --> B{25ms passed?}
-    B -->|No| J[yield]
-    B -->|Yes| C[Update Animation]
-    C --> D{3 minutes passed?}
-    D -->|No| G[Draw Display]
-    D -->|Yes| E[API Fetch Sequence]
-    E --> F[Update Data]
-    F --> G
-    G --> H[Handle Buttons]
-    H --> J
-    J --> A
-```
-
-### API Fetch Sequence (Every 3 minutes)
-
-1. **Clear Animation** → Reset scrolling position
-2. **Show "Fetching data..."** → 2-second display
-3. **HTTP API Call** → OpenWeatherMap request
-4. **Parse JSON** → Extract weather data
-5. **Update Display** → Fresh animation with new data
-
-## Configuration
-
-All configuration is centralized in `src/config.h` for easy customization.
-
-### Unit System (`config.h`)
-
-```c
-// Set to true for metric (°C, km/h, km), false for imperial (°F, mph, mi)
-#define USE_METRIC_UNITS true
-```
-
-### Timezone (`config.h`)
-
-```c
-// Common examples:
-//   Eastern US:  GMT_OFFSET = -5,  TZ = "EST5EDT,M3.2.0/2,M11.1.0/2"
-//   Pacific US:  GMT_OFFSET = -8,  TZ = "PST8PDT,M3.2.0/2,M11.1.0/2"
-//   UK/London:   GMT_OFFSET = 0,   TZ = "GMT0BST,M3.5.0/1,M10.5.0/2"
-//   Europe:      GMT_OFFSET = 1,   TZ = "CET-1CEST,M3.5.0,M10.5.0/3"
-//   Japan:       GMT_OFFSET = 9,   TZ = "JST-9"
-
-#define GMT_OFFSET_HOURS -5
-#define DAYLIGHT_SAVING_ENABLED 1
-#define TIMEZONE_STRING "EST5EDT,M3.2.0/2,M11.1.0/2"
-```
-
-### Timing Settings (`config.h`)
-
-```c
-#define UPDATE_INTERVAL_MS 180000      // 3 minutes - API calls
-#define SYNC_INTERVAL_UPDATES 10       // 30 minutes - time sync
-#define ANIMATION_START_POSITION 100   // Scrolling start position
-```
-
-### Weather Data Format
-
-The scrolling ticker displays (units adjust based on `USE_METRIC_UNITS`):
-
-```
-"... [description], visibility is [X] km, wind of [Y] km/h, last updated at [HH:MM:SS] ..."
-```
-
-### Display Layout
-
-- **Left Panel**: Time, date, temperature, "Micro Station" branding
-- **Right Panel**: Weather icon (18 different conditions), humidity, pressure, wind, clouds, visibility
-- **Bottom Ticker**: Scrolling weather summary with real-time updates
-
-### Weather Icons
-
-The app includes **18 weather condition icons** (9 in reality, using same icon for day(d) and night(n)) that automatically display based on the current weather:
-
-- **Clear sky** (01d/01n)
-- **Few clouds** (02d/02n)
-- **Scattered clouds** (03d/03n)
-- **Broken clouds** (04d/04n)
-- **Shower rain** (09d/09n)
-- **Rain** (10d/10n)
-- **Thunderstorm** (11d/11n)
-- **Snow** (13d/13n)
-- **Mist** (50d/50n)
-
-Icons are 24x24 pixels, stored in RGB565 format, and automatically selected based on the OpenWeatherMap API response. Day and night variants are supported.
-
-## Development Tools
-
-### Function Call Tracing
-
-Add to your code for runtime analysis:
-
-```cpp
-#include "tools/trace_functions.h"
-
-void myFunction() {
-    TRACE_FUNCTION();              // Basic tracing
-    MONITOR_PERFORMANCE("myFunc"); // Performance monitoring
-    TRACK_CALL_STACK();           // Call stack depth
-    // ... your code
-}
-```
-
-### Call Graph Generation
-
-Generate visual call graphs:
+## Entwickeln
 
 ```bash
-python3 generate_callgraph.py > callgraph.md
+pip install platformio ziglang pillow fonttools
+pio run                           # Firmware
+bash tests/run.sh                 # Auswertung, Regeln und Layout am PC
+bash tests/live.sh                # Auswertung mit einer echten Antwort von Open-Meteo
+bash tools/build_web.sh           # nach Änderungen an web/ oder der Anzeige
+node tests/test_web.js            # Seiten in Chromium (npm install playwright)
+python3 tools/make_preview.py     # Bilder dieser README
 ```
 
-### Static Analysis
+| Pfad | Inhalt |
+|---|---|
+| `station/` | Firmware: `views` Ansichten, `icons` Wettersymbole, `canvas` Zeichenfläche, `openmeteo` Auswertung, `feed` Abruf, `net` WLAN, `web` Schnittstelle, `settings.h` Einstellungen |
+| `web/` | Einstellungsseite, simuliertes Gerät für die Demo, Projektseite, ESP Web Tools |
+| `emu/` | bindet die Anzeige als WebAssembly an die Seiten an |
+| `tests/`, `tools/` | Tests, Schriften, Bilder, Bau der Seiten |
+| `src/`, `include/`, `docs/execution_flow.md`, `SECURITY_SETUP.md` | die ursprüngliche Weather Micro Station, unverändert; entfällt später |
 
-Run comprehensive code analysis:
+GitHub Actions prüft und baut bei jedem Push und veröffentlicht `master` auf der Projektseite.
 
-```bash
-pio check --verbose
-```
+## Herkunft und Lizenzen
 
-## Performance Metrics
+[MIT-Lizenz](LICENSE). Fork der [Weather Micro Station](https://github.com/sfrechette/weather-micro-station) von
+Stéphane Fréchette (MIT).
 
-| Metric | Value | Notes |
-|--------|--------|-------|
-| **Display FPS** | 40 Hz | Smooth animation |
-| **API Calls** | Every 3 minutes | Rate limit compliant |
-| **Memory Usage** | ~85% heap | Optimized buffers |
-| **WiFi Reconnect** | 30 second timeout | Automatic recovery |
-| **Time Sync** | Every 30 minutes | NTP synchronization |
-
-## Troubleshooting
-
-### Common Issues
-
-**Display not updating:**
-
-- Check WiFi connection (LED indicators)
-- Verify API key in `secrets.h`
-- Monitor serial output for errors
-
-**Scrolling message stuck:**
-
-- API call might be failing
-- Check internet connectivity
-- Verify OpenWeatherMap service status
-
-**Compilation errors:**
-
-- Ensure all font files are in `include/` directory
-- Check `secrets.h` exists and is properly formatted
-- Verify PlatformIO libraries are installed
-
-### Debug Output
-
-Enable detailed logging by monitoring serial output at 115200 baud:
-
-```
-=== STARTUP: Making initial API call ===
-Scrolling: ... Fetching data ...
-=== API FETCH SUCCESS ===
-API VALUES:
-Temp: 22.1°C | Feels: 24.3°C | Humidity: 65% | Pressure: 1013 hPa
-Wind: 11.1 km/h | Clouds: 75% | Visibility: 10.0 km | few clouds
-Updated: 14:23:45
-```
-
-## Security Notes
-
-- **Never commit `secrets.h`** - Add to `.gitignore` (see `SECURITY_SETUP.md`)
-- **API Key Protection** - Use environment variables in production
-- **WiFi Security** - Ensure WPA2/WPA3 network encryption
-- **HTTPS Only** - All API calls use secure connections
-
-## License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## Acknowledgments
-
-- **OpenWeatherMap** - Weather data API
-- **LILYGO** - T-Display S3 hardware
-- **TFT_eSPI** - Display library
-- **ArduinoJson** - JSON parsing
-- **ESP32Time** - Real-time clock management
-
-## Support
-
-- **Issues**: [GitHub Issues](https://github.com/sfrechette/weather-micro-station/issues)
-  
----
+- Wetterdaten: [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
+  kostenlos für nichtkommerzielle Nutzung. Ortsdaten: [GeoNames](https://www.geonames.org/) (CC BY).
+- Code aus [esp32-DigitalRain-Matrix](https://github.com/H0LZH0LZ/esp32-DigitalRain-Matrix) und
+  [esp32-mini-cpu](https://github.com/H0LZH0LZ/esp32-mini-cpu) (beide MIT)
+- [LovyanGFX](https://github.com/lovyan03/LovyanGFX) (FreeBSD), [ArduinoJson](https://github.com/bblanchon/ArduinoJson) (MIT),
+  [Arduino-ESP32](https://github.com/espressif/arduino-esp32) (LGPL 2.1)
+- Schrift: [Raleway](https://github.com/impallari/Raleway) (SIL OFL 1.1). Wettersymbole: eigene Entwürfe.
+- Installation im Browser: [ESP Web Tools](https://github.com/esphome/esp-web-tools) (Apache 2.0), mit deutschen Texten

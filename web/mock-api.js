@@ -1,55 +1,72 @@
-/* Demo: beantwortet die Anfragen der Einstellungsseite im Browser (statt station/web.cpp).
-   Das Display zeichnet derselbe Code wie auf dem Gerät, als WebAssembly (emu/emu.cpp). */
+/* Demo: beantwortet die Anfragen der Einstellungsseite im Browser (statt station/web.cpp). */
 window.DEMO = true;
+window.DEMO_EN = {demo:'<b>Demo:</b> this is the page your board serves. The device is simulated. Place search and real values come from Open-Meteo, everything else stays in this browser.',
+  dw:'Weather in the demo',dlive:'Real values',d0:'Sun',d1:'Clouds',d2:'Rain',d3:'Snow',d4:'Thunderstorm',d5:'Fog',dt:'Time of day',dday:'Day',dnight:'Night'};
 (function () {
-  var real = window.fetch, t0 = Date.now(), nets = ['FRITZ!Box Demo'], appass = 0, scanAt = 0, view = 0, viewAt = t0, X = null, p = {}, log = [], loadedAt = t0;
+  var real = window.fetch, t0 = Date.now(), nets = ['FRITZ!Box Demo'], appass = 0, scanAt = 0, view = 0, viewAt = t0, p = null, log = [], infoUntil = 0;
   var found = [['FRITZ!Box Demo', -52, 0], ['Werkstatt', -64, 0], ['Nachbar', -78, 0], ['Gast', -83, 1]];
   var places = [{ name: 'München', lat: 48.1374, lon: 11.5755 }, { name: 'Hamburg', lat: 53.5507, lon: 9.993 }], cur = 0;
-  window.demoWeather = { scene: null, night: 0 };   // null: je Ort ein anderes Beispiel
+  var D = new WeatherDisplay(), mode = '1', night = 0, shown = '', cache = {};   // mode: 'live' oder Nummer des Beispiels
   function say(t) { log.push([Math.floor(Date.now() / 1000), Math.round((Date.now() - t0) / 1000), t]); if (log.length > 40) { log.shift(); } }
-  function mem() { return new Uint8Array(X.memory.buffer); }
-  function text(at) { var m = mem(), e = at; while (m[e]) { e++; } return new TextDecoder().decode(m.slice(at, e)); }
-  var bytes = Uint8Array.from(atob('/*WASM*/'), function (c) { return c.charCodeAt(0); });
-  var none = new Proxy({}, { get: function () { return function () { return 0; }; } });   // die Anzeige braucht keine Systemaufrufe
-  var ready = WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: none }).then(function (r) {
-    X = r.instance.exports;
-    if (X._initialize) { X._initialize(); }
-    for (var i = 0; i < X.params(); i++) { p[text(X.key(i))] = [X.limit(i, 2), X.limit(i, 0), X.limit(i, 1), X.limit(i, 2)]; }
-    say('Wetterstation Demo'); say('Verbunden: http://weather-station.local'); say('Wetter geladen: ' + places[0].name);
+  var ready = D.ready.then(function () {
+    p = D.params();
+    say('Wetterstation Demo'); say('Verbunden: http://weather-station.local'); say('Beispielwetter');
   });
-  function apply() { Object.keys(p).forEach(function (k, i) { X.set(i, p[k][0]); }); }
+  function key(x) { return x.lat + ',' + x.lon; }
+  function load(x) {   // höchstens alle 15 Minuten je Ort, wie das Gerät
+    var c = cache[key(x)];
+    if (c && (c.busy || Date.now() - c.at < 900000)) { return c; }
+    c = cache[key(x)] = { busy: true, at: Date.now(), json: '', error: '' };
+    real(D.url(x.lat, x.lon)).then(function (r) { return r.text(); }).then(function (t) { c.json = t; }).catch(function () { c.error = 'keine Verbindung zu Open-Meteo'; })
+      .then(function () {
+        if (c.json) { c.error = D.live(c.json, x.name); }
+        c.busy = false; shown = '';
+        say(c.error ? 'Wetter für ' + x.name + ': ' + c.error : 'Wetter geladen: ' + x.name);
+      });
+    return c;
+  }
+  window.demoWeather = function (m, n) { mode = m; night = n; };
+  function apply() { for (var k in p) { D.set(k, p[k][0]); } }
   function config() { return { p: p, places: places, cur: cur }; }
   function screen() {
-    var n;
-    if (!places.length || !nets.length) { n = X.info(); } else {
-      var name = new TextEncoder().encode(places[cur].name).slice(0, 47), at = X.place(), m = mem(), auto = p.auto[0] * 1000;
-      m.fill(0, at, at + 48); m.set(name, at);
-      X.scene(window.demoWeather.scene === null ? [0, 2, 1, 4, 3, 5][Math.abs(Math.round(places[cur].lat * 7)) % 6] : window.demoWeather.scene, window.demoWeather.night);
-      if (!X.hasView(view) || (auto && Date.now() - viewAt >= auto)) { view = X.nextView(view); viewAt = Date.now(); }
-      n = X.draw(view, Date.now() - t0 + 1);
+    if (!places.length || !nets.length || Date.now() < infoUntil) { return D.info(nets.length > 0); }
+    var x = places[cur], auto = p.auto[0] * 1000, c = mode === 'live' ? load(x) : null;
+    if (c && c.busy) { return D.loading(); }
+    var want = [mode, night, key(x), x.name, c && c.at].join();
+    if (want !== shown) {
+      if (!c || c.error || D.live(c.json, x.name)) { D.scene(c ? 1 : +mode, night, x.name); }
+      shown = want;
     }
-    var d = X.data(); return mem().slice(d, d + n);
+    if (!D.hasView(view) || (auto && Date.now() - viewAt >= auto)) { view = D.nextView(view); viewAt = Date.now(); }
+    return D.draw(view, Date.now() - t0 + 1);
   }
   function answer(path, d) {
     if (path === '/api/config') { for (var k in p) { if (d.has(k)) { p[k][0] = Math.min(p[k][2], Math.max(p[k][1], +d.get(k))); } } apply(); return config(); }
     if (path === '/api/defaults') { for (var q in p) { if (q !== 'lang') { p[q][0] = p[q][3]; } } apply(); return config(); }
     if (path === '/api/place') {
       var lat = +d.get('lat'), lon = +d.get('lon'), at = places.findIndex(function (x) { return Math.abs(x.lat - lat) < 0.005 && Math.abs(x.lon - lon) < 0.005; });
-      if (at < 0) { if (places.length >= 8) { return { r: 'fullplaces' }; } at = places.push({ name: d.get('name'), lat: lat, lon: lon }) - 1; say('Wetter geladen: ' + d.get('name')); }
+      if (at < 0) { if (places.length >= 8) { return { r: 'fullplaces' }; } at = places.push({ name: d.get('name'), lat: lat, lon: lon }) - 1; }
       cur = at; return { r: 'ok' };
     }
     if (path === '/api/place/select') { cur = +d.get('i'); return { r: 'ok' }; }
     if (path === '/api/place/delete') { var i = +d.get('i'); places.splice(i, 1); if (cur > i || cur >= places.length) { cur = Math.max(0, cur - 1); } return { r: 'ok' }; }
     if (path === '/api/button') {
-      if (d.get('k') === 'key') { if (places.length) { cur = (cur + 1) % places.length; } } else { view = X.nextView(view); viewAt = Date.now(); }
+      var long = d.get('long') === '1';
+      if (d.get('k') === 'key') {
+        if (long) { p.bright[0] = [100, 55, 25, 8].find(function (b) { return b < p.bright[0]; }) || 100; }
+        else if (places.length) { cur = (cur + 1) % places.length; }
+      } else if (long) { infoUntil = Date.now() + 60000; }
+      else if (Date.now() < infoUntil) { infoUntil = 0; }
+      else { view = D.nextView(view); viewAt = Date.now(); }
       return { r: 'ok' };
     }
-    if (path === '/api/refresh') { loadedAt = Date.now(); places.forEach(function (x) { say('Wetter geladen: ' + x.name); }); return { r: 'ok' }; }
+    if (path === '/api/refresh') { cache = {}; shown = ''; return { r: 'ok' }; }
     if (path === '/api/log') { return { log: log }; }
     if (path === '/api/status') {
-      var on = nets.length > 0;
+      var on = nets.length > 0, c = mode === 'live' && places.length ? cache[key(places[cur])] : null;
       return { online: +on, ssid: nets[0] || '', ip: on ? '192.168.178.42' : '', rssi: on ? -52 : 0, ap: +!on, appass: appass,
-               weather: on && places.length ? 'ready' : 'waiting', age: on && places.length ? Math.floor((Date.now() - loadedAt) / 60000) % 15 : -1, error: '',
+               weather: !on || !places.length ? 'waiting' : c && c.busy ? 'loading' : c && c.error ? 'error' : 'ready',
+               age: !on || !places.length || (c && (c.busy || c.error)) ? -1 : c ? Math.floor((Date.now() - c.at) / 60000) : 0, error: c ? c.error : '',
                fps: 25, heap: 96, up: Math.round((Date.now() - t0) / 1000) + 5400, v: 'Demo', nets: nets };
     }
     if (path === '/api/scan') { scanAt = Date.now(); return { running: 1 }; }

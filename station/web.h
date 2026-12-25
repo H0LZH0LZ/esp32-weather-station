@@ -7,7 +7,7 @@
 //   POST /api/place          name, lat, lon: Ort speichern und anzeigen
 //   POST /api/place/select   i
 //   POST /api/place/delete   i
-//   POST /api/button         k=boot | key: wie ein kurzer Tastendruck
+//   POST /api/button         k=boot | key, long=1: wie ein Tastendruck am Board
 //   POST /api/refresh        Wetter sofort neu laden
 //   GET  /api/screen         Bild des Displays, 320x170, siehe rle.h
 //   GET  /api/status         WLAN, Wetter, Bildrate, Speicher
@@ -24,7 +24,7 @@ namespace web {
 void begin();                               // startet den Task, danach läuft auch das WLAN
 
 // Verbindung zur Anzeige (Aufruf aus der Hauptschleife)
-enum class Press : uint8_t { None, Boot, Key };
+enum class Press : uint8_t { None, Boot, Key, BootLong, KeyLong };
 Press takePress();
 void  offerFrame(const uint16_t* frame);    // nach jedem Bild; kopiert nur, wenn der Browser eines will
 void  setFps(float fps);

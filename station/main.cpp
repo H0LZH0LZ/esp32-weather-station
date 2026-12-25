@@ -44,6 +44,8 @@ static void buttons(uint32_t now, const state::Data& d) {
   switch (web::takePress()) {
     case web::Press::Boot: boot = ButtonEvent::Short; break;
     case web::Press::Key:  key = ButtonEvent::Short; break;
+    case web::Press::BootLong: boot = ButtonEvent::Long; break;
+    case web::Press::KeyLong:  key = ButtonEvent::Long; break;
     default: break;
   }
   if (boot == ButtonEvent::Short) {

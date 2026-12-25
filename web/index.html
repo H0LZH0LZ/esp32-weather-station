@@ -113,7 +113,7 @@ h2.coll[aria-expanded=false]+*{display:none}
 /* Live-Bild des Displays */
 .pcb{width:fit-content;max-width:100%;margin:12px auto 0;padding:8px;background:#0c0c0e;border-radius:10px;box-shadow:inset 0 0 0 1px #2a2a2e}
 #lcd{display:block;width:480px;max-width:100%;height:auto;aspect-ratio:320/170;image-rendering:pixelated;background:#000;border-radius:2px}
-.cap{text-align:center}.pbtn{max-width:496px;margin:0 auto}.pbtn button{margin-top:10px}
+.cap{text-align:center}.pbtn button{touch-action:manipulation;-webkit-user-select:none;user-select:none}.dw{max-width:496px;margin:12px auto 0}.pbtn{max-width:496px;margin:0 auto}.pbtn button{margin-top:10px}
 .val{min-width:3.6em}
 main select{width:100%;min-height:44px;padding:0 10px;font:inherit;font-size:17px;font-weight:400;color:var(--fg);background:var(--card2);border:1px solid var(--line);border-bottom-color:var(--mute);border-radius:var(--rad)}
 .list li.tap>span:first-child small{margin:0;font-size:13px}
@@ -138,6 +138,8 @@ button.del{background:var(--card2);color:var(--err);border-color:var(--err)}butt
 <div class="pcb"><canvas id="lcd" width="320" height="170" role="img" aria-label="Live-Bild / Live view"></canvas></div>
 <small class="cap" id="cap"></small>
 <div class="btns pbtn"><button type="button" class="sec" data-k="boot" data-i="bBoot">BOOT: nächste Ansicht</button><button type="button" class="sec" data-k="key" data-i="bKey">KEY: nächster Ort</button></div>
+<small class="cap" data-i="h_btn">Lang drücken wie am Board: BOOT zeigt die WLAN-Info, KEY ändert die Helligkeit.</small>
+<!--DEMOWEATHER-->
 
 <h2 id="s_place" data-i="place">Orte</h2>
 <section class="card">
@@ -232,7 +234,7 @@ button.del{background:var(--card2);color:var(--err);border-color:var(--err)}butt
 <script>/*MOCK*/</script>
 <script>
 // Texte: Deutsch steht im HTML, Englisch kommt aus EN (Schlüssel = data-i).
-const EN={title:'Weather Station',appear:'Appearance',secs:'Sections',help:'Help',proj:'Project page ↗',bBoot:'BOOT: next view',bKey:'KEY: next place',
+const EN={title:'Weather Station',appear:'Appearance',secs:'Sections',help:'Help',proj:'Project page ↗',bBoot:'BOOT: next view',bKey:'KEY: next place',h_btn:'Hold as on the board: BOOT shows the Wi-Fi info, KEY changes the brightness.',
 place:'Places',places:'Saved places',q:'Find a place',search:'Search',h_q:'Name or postcode, then tap the match. Up to 8 places. The search runs in this browser and needs internet access.',
 view:'Views',vw0:'Now',vw1:'24 hours',vw2:'7 days',vw3:'Sun and moon',auto:'Switch automatically',
 unit:'Units',fahr:'Temperature',wind:'Wind',h12:'Time',hh0:'24 hours',hh1:'12 hours',
@@ -241,7 +243,8 @@ wifi:'Wi-Fi',h_wifi:'Enter your Wi-Fi here to reach this page in your home netwo
 nets:'Saved networks',ssid:'Network name (SSID)',npw:'Password',h_npw:'Leave empty for open networks. Up to 8 networks, the board picks the strongest.',netsave:'Save network and connect',
 appw:'Password of the setup Wi-Fi',save:'Save',h_appw:'8–63 characters, save empty = open. Applies the next time it opens. Forgotten? Long-press BOOT, the display shows it.',
 loading:'Loading …',refresh:'Load weather now',log:'Log',reset:'Reset',defs:'Settings to defaults',h_defs:'Places, Wi-Fi and language stay saved.',wipe:'Erase everything and restart',h_wipe:'Including places and Wi-Fi credentials. The device then opens the setup Wi-Fi “Weather-Station” again.',
-credit:'Weather data by Open-Meteo.com',demo:'<b>Demo:</b> this is the page your board serves. Device and weather are simulated. Only the place search asks Open-Meteo.'};
+credit:'Weather data by Open-Meteo.com'};
+if(window.DEMO)Object.assign(EN,DEMO_EN);
 const $=id=>document.getElementById(id),doc=document.documentElement;
 let lang='de';
 const T=(de,en)=>lang==='en'?en:de;
@@ -301,7 +304,10 @@ async function shot(){clearTimeout(shotT);let ok=false;
  if(!document.hidden){try{const r=await fetch('/api/screen');if(r.ok){paint(new Uint8Array(await r.arrayBuffer()));ok=true}}catch(e){}
   if(ok!==live){live=ok;cap()}}
  clearTimeout(shotT);shotT=setTimeout(shot,document.hidden?2000:ok?(window.DEMO?80:700):3000)}
-document.querySelectorAll('[data-k]').forEach(b=>b.addEventListener('click',async()=>{if(await post('/api/button',{k:b.dataset.k},true)){setTimeout(shot,150);if(b.dataset.k==='key')setTimeout(load,200)}}));
+document.querySelectorAll('[data-k]').forEach(b=>{let t=0;const go=async long=>{if(await post('/api/button',{k:b.dataset.k,long:long?1:0},true)){setTimeout(shot,150);if(b.dataset.k==='key')setTimeout(load,200)}};
+ b.addEventListener('pointerdown',()=>{t=Date.now()});b.addEventListener('contextmenu',e=>e.preventDefault());
+ b.addEventListener('click',()=>{go(t&&Date.now()-t>=700);t=0})});
+if(window.DEMO){const w=()=>{const m=$('dweather').value;$('dtime').hidden=m==='live';demoWeather(m,$('dn1').checked?1:0)};$('dweather').addEventListener('change',w);$('dtime').addEventListener('change',w)}
 // ---- Einstellungen: jedes Bedienelement heißt wie sein Schlüssel in station/settings.h ----
 const RANGES=['auto','bright','nbright'],CHECKS=['night','flip'],HOURS=['nfrom','nto'],SEGS=[...document.querySelectorAll('[data-s]')],VIEWS=[0,1,2,3].map(i=>$('vw'+i));
 HOURS.forEach(k=>{for(let h=0;h<24;h++)$(k).add(new Option('',h))});
@@ -343,7 +349,7 @@ $('f_place').addEventListener('submit',async e=>{e.preventDefault();const u=$('h
  try{const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=8&format=json&language='+lang+'&name='+encodeURIComponent(q));if(!r.ok)throw 0;
   const hits=(await r.json()).results||[];if(!hits.length)u.append(li(T('Nichts gefunden','No match'),'msg'));
   hits.forEach(h=>{const e=li('','tap'),s=e.firstChild,sm=document.createElement('small');s.textContent=h.name;sm.textContent=[...new Set([h.admin3||h.admin2,h.admin1,h.country])].filter(x=>x&&x!==h.name).join(', ');s.append(sm);
-   e.tabIndex=0;e.setAttribute('role','button');const pick=async()=>{if(await post('/api/place',{name:h.name,lat:h.latitude.toFixed(4),lon:h.longitude.toFixed(4)})){u.replaceChildren();$('q').value='';load()}};
+   e.tabIndex=0;e.setAttribute('role','button');const pick=async()=>{if(await post('/api/place',{name:h.name,lat:h.latitude.toFixed(4),lon:h.longitude.toFixed(4)})){u.replaceChildren();$('q').value='';if(window.DEMO){$('dweather').value='live';$('dweather').dispatchEvent(new Event('change'))}load()}};
    e.addEventListener('click',pick);e.addEventListener('keydown',k=>{if(k.key==='Enter'||k.key===' '){k.preventDefault();pick()}});u.append(e)})}
  catch(x){note(false,st&&!st.online?T('Kein Internet: zuerst das WLAN einrichten, dann im Heimnetz den Ort suchen','No internet: set up the Wi-Fi first, then search from your home network'):T('Suche nicht möglich, hat dieses Gerät Internet?','Search failed, is this device online?'))}
  $('qBtn').disabled=false});

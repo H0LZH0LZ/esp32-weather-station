@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wetterstation</title>
+<meta name="description" content="Wetterstation für das LILYGO T-Display-S3 (ESP32-S3) mit Vorhersage von Open-Meteo, ohne API-Schlüssel – live im Browser ausprobieren und direkt installieren.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b1118'/%3E%3Ccircle cx='20' cy='12' r='6' fill='%23ffc23d'/%3E%3Cpath d='M9 25a5 5 0 0 1 0-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1 0 9z' fill='%23dce5ee'/%3E%3C/svg%3E">
+<script>
+/* Kopf-Skript: Darstellung, Sprache und Menüzustand vor dem ersten Zeichnen setzen.
+   Alle Seiten auf h0lzh0lz.github.io teilen sich einen localStorage → Präfix KEY. */
+var KEY = 'weather-station.page.';
+(function () {
+  var d = document.documentElement;
+  try {
+    var t = localStorage.getItem(KEY + 'theme');
+    if (t === 'light' || t === 'dark') { d.setAttribute('data-theme', t); d.style.colorScheme = t; }
+  } catch (e) {}
+  try {
+    var m = /[?&]lang=(de|en)(&|$)/.exec(location.search), l = m ? m[1] : null;
+    if (!l) { l = localStorage.getItem(KEY + 'lang'); }
+    if (l !== 'de' && l !== 'en') { l = /^de/i.test(navigator.language || '') ? 'de' : 'en'; }
+    d.lang = l;
+  } catch (e) { d.lang = 'de'; }
+  try { if (localStorage.getItem(KEY + 'navoff') === '1') { d.classList.add('navoff'); } } catch (e) {}
+})();
+</script>
+<style>
+@font-face{font-family:'Raleway';src:url(font.woff2) format('woff2');font-weight:100 900;font-display:swap}
+/* ---------- Farben (ausschließlich über Variablen) ---------- */
+:root{
+ --rad:4px;
+ --bg:#f2f2f5;--card:#fff;--card2:#f2f2f5;--fg:#000;--mute:#38383d;--line:#e3e3e8;--hov:#e9e9ee;
+ --acc:#1f6fd1;--accfg:#fff;
+ --ok:#1e7e34;--okbg:#e5f2e8;--warn:#c2410c;--warnbg:#fbece4;--err:#c62828;--errbg:#fbe9e9;
+ --sans:'Raleway',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+ --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+ --hh:64px;--nw:280px;
+ --sat:env(safe-area-inset-top,0px);--sal:env(safe-area-inset-left,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+ --bg:#000;--card:#1c1c1e;--card2:#000;--fg:#fff;--mute:#d0d0d6;--line:#2c2c2e;--hov:#2c2c2e;
+ --acc:#5aa9ff;--accfg:#000;
+ --ok:#30d158;--okbg:rgba(48,209,88,.14);--warn:#ff9f0a;--warnbg:rgba(255,159,10,.14);--err:#ff6b6b;--errbg:rgba(255,107,107,.14)}}
+:root[data-theme="dark"]{
+ --bg:#000;--card:#1c1c1e;--card2:#000;--fg:#fff;--mute:#d0d0d6;--line:#2c2c2e;--hov:#2c2c2e;
+ --acc:#5aa9ff;--accfg:#000;
+ --ok:#30d158;--okbg:rgba(48,209,88,.14);--warn:#ff9f0a;--warnbg:rgba(255,159,10,.14);--err:#ff6b6b;--errbg:rgba(255,107,107,.14)}
+
+/* ---------- Grundlagen ---------- */
+*{box-sizing:border-box}
+html{background:var(--card)}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);
+ font:300 16px/1.45 var(--sans);letter-spacing:.01em;font-variant-numeric:lining-nums;
+ -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-text-size-adjust:100%;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+b,strong{font-weight:600}
+a{color:var(--acc)}
+html[lang="de"] [data-l="en"],html[lang="en"] [data-l="de"]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+[hidden]{display:none!important}
+/* Fokusrahmen nur bei Tastaturbedienung (body.kbd) */
+:focus{outline:none}
+body.kbd :focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button,select,input{font:inherit;color:inherit}
+
+/* ---------- Fortschrittsbalken ---------- */
+#prog{position:fixed;top:var(--sat);left:0;right:0;height:3px;background:var(--acc);transform:scaleX(0);
+ transform-origin:0 0;z-index:36;pointer-events:none}
+
+/* ---------- Menüknopf ---------- */
+#menuBtn{position:fixed;top:calc(10px + var(--sat));left:calc(10px + var(--sal));z-index:60;width:44px;height:44px;
+ display:flex;align-items:center;justify-content:center;border:0;border-radius:var(--rad);background:transparent;
+ color:var(--fg);font-size:22px;line-height:1;cursor:pointer}
+#menuBtn:hover{background:var(--hov)}
+
+/* ---------- Menü ---------- */
+#nav{position:fixed;left:0;top:0;bottom:0;z-index:50;width:min(78vw,280px);overflow-y:auto;overscroll-behavior:contain;
+ background:var(--card);border-right:1px solid var(--line);
+ padding:calc(64px + var(--sat)) 12px calc(24px + env(safe-area-inset-bottom)) calc(12px + var(--sal));
+ transform:translateX(-105%);visibility:hidden;transition:transform .25s,visibility .25s}
+html.navopen #nav{transform:none;visibility:visible}
+.navopt{margin:0 4px 14px}
+.navopt label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.navopt select{width:100%;min-height:44px;font-size:16px;padding:0 10px;background:var(--card2);color:var(--fg);
+ border:1px solid var(--line);border-radius:var(--rad)}
+#nav h3{margin:18px 4px 6px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;font-weight:600;
+ text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+#nav a{display:flex;align-items:center;min-height:44px;padding:6px 10px;border-radius:var(--rad);color:var(--fg);
+ text-decoration:none;font-weight:400;font-size:15px}
+#nav a:hover{background:var(--hov)}
+#nav .navh{display:flex;align-items:center}
+#nav .navh a{flex:1;min-width:0}
+#nav .subnav a{min-height:34px;padding:4px 10px 4px 28px;font-size:14px;color:var(--mute)}
+#nav a.cur{background:var(--hov);color:var(--acc)}
+/* Unterkapitel falten: nur das Kapitel der Lesestelle offen, Pfeil zum Öffnen von Hand */
+.navc{flex:none;width:44px;height:44px;border:0;border-radius:var(--rad);background:transparent;cursor:pointer;
+ display:flex;align-items:center;justify-content:center;color:var(--acc)}
+.navc:hover{background:var(--hov)}
+.navc::before{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .2s}
+.navg.open .navc::before{transform:rotate(45deg)}
+.navg:not(.open) .subnav{display:none}
+#shade{position:fixed;inset:0;z-index:45;background:rgba(0,0,0,.35);opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+html.navopen #shade{opacity:1;visibility:visible}
+
+/* ---------- Inhalt ---------- */
+main{max-width:640px;margin:0 auto;padding:80px 16px 24px}
+@media (min-width:1000px){main{max-width:760px}}
+/* Kopfleiste */
+main>h1{position:fixed;top:0;left:0;right:0;z-index:30;display:flex;align-items:center;margin:0;
+ height:calc(var(--hh) + var(--sat));padding:var(--sat) 60px 0 calc(68px + var(--sal));
+ background:var(--card);border-bottom:1px solid var(--line);font-weight:600;font-size:clamp(13px,4.4vw,17px);letter-spacing:.01em}
+main>h1::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:calc(var(--sat) + 50vh);background:var(--card)}
+main>h1 .ttl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Gruppen */
+.grp>h2{display:flex;align-items:center;gap:10px;min-height:52px;margin:0;padding:0 2px;font-size:18px;font-weight:700;
+ scroll-margin-top:calc(var(--hh) + var(--sat))}
+.grp>h2 .num{color:var(--mute);font-weight:600;min-width:18px}
+.grp>section{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);margin:0 0 20px;padding:6px 16px}
+h2.coll{cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;border-radius:var(--rad)}
+h2.coll:hover{background:var(--hov)}
+h2.coll::after{content:"";margin-left:auto;margin-right:12px;width:8px;height:8px;border:solid var(--acc);border-width:0 2px 2px 0;
+ transform:rotate(-135deg) translate(-2px,-2px);transition:transform .2s}
+.grp.closed>h2.coll::after{transform:rotate(45deg)}
+.grp.closed>section{display:none}
+#allBtn{margin-left:auto;display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border:1px solid var(--line);
+ border-radius:var(--rad);background:var(--card);color:var(--acc);font:600 13px var(--sans);cursor:pointer;white-space:nowrap}
+#allBtn:hover{background:var(--hov)}
+#allBtn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:360px){#allBtn{width:44px;justify-content:center;padding:0}#allBtn .tx{display:none}}
+
+/* Projektkasten: laufende Anzeige neben dem Text */
+.intro{padding:0!important}
+.hero{padding:24px;border-top:4px solid var(--acc)}
+.hero p{margin:0 0 10px}
+.hero .ht{font-size:26px;font-weight:700;line-height:1.2;text-wrap:balance}
+.shows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px;margin:22px 0 14px}
+.shows figure{margin:0;text-align:center}
+.shows canvas{display:block;width:100%;height:auto;padding:10px;image-rendering:pixelated;background:#0c0c0e;border-radius:12px;box-shadow:inset 0 0 0 1px #2a2a2e}
+.shows figcaption{margin-top:10px;font-size:14px;line-height:1.4;color:var(--mute)}
+.shows figcaption b{display:block;font-size:15px;color:var(--fg)}
+.hero .go{text-align:center;margin:0}
+.demobtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-top:8px;padding:8px 18px;border-radius:var(--rad);background:var(--acc);color:var(--accfg);font-weight:600;text-decoration:none}
+.demobtn:hover{filter:brightness(1.1)}
+.shows canvas{padding:7px}
+.pick{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 0 14px}
+.pick button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:var(--rad);background:var(--card2);font-size:15px;cursor:pointer}
+.pick button:hover{background:var(--hov)}.pick button[aria-pressed=true]{background:var(--acc);color:var(--accfg);font-weight:600}
+@media (max-width:640px){.hero{padding:20px 16px}.shows{grid-template-columns:1fr}}
+
+/* Kacheln „Links & Dokumente“ */
+section.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;background:none!important;border:0!important;padding:0!important}
+a.row{display:flex;align-items:center;gap:10px;min-height:76px;padding:10px 14px;background:var(--card);border:1px solid var(--line);
+ border-left:4px solid var(--acc);border-radius:var(--rad);color:var(--fg);text-decoration:none}
+a.row:hover{background:var(--hov)}
+a.row .t{display:block;font-weight:700;font-size:15px;line-height:1.25}
+a.row small.note{display:block;font-size:12.5px;color:var(--mute);font-weight:400;margin-top:3px;line-height:1.35}
+a.row::after{content:"›";margin-left:auto;color:var(--acc);font-size:22px;font-weight:400;line-height:1}
+
+/* Fließtext */
+.doc{font-size:15px;line-height:1.5}
+.doc p,.doc ul,.doc ol{margin:10px 0}
+.doc ul,.doc ol{padding-left:22px}
+.doc li{margin:4px 0}
+.doc h3{font-size:16px;font-weight:700;margin:34px 0 10px;padding-left:10px;border-left:3px solid var(--acc);line-height:1.3;
+ scroll-margin-top:calc(120px + var(--sat))}
+.doc>:first-child,.doc>div>h3:first-child{margin-top:16px}
+.doc h4{font-size:15px;font-weight:600;margin:22px 0 6px}
+.doc h3 .num{color:var(--mute);margin-right:6px;font-weight:600}
+.doc p,.doc li,.doc td{overflow-wrap:break-word}
+.tw{overflow-x:auto;margin:12px 0;-webkit-overflow-scrolling:touch}
+.doc table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.4}
+.doc th{background:var(--card2);font-weight:600;text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+.doc td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+.doc code{font:13px var(--mono);background:var(--card2);padding:1px 5px;border-radius:var(--rad);overflow-wrap:anywhere}
+.doc pre{font:13px/1.45 var(--mono);background:var(--card2);padding:12px;border-radius:var(--rad);overflow-x:auto;margin:12px 0}
+.doc pre code{padding:0;background:none}
+.doc .note,.doc .warn{background:var(--card2);border-left:3px solid var(--acc);border-radius:var(--rad);padding:10px 12px;margin:12px 0;font-size:14px}
+.doc .warn{border-left-color:var(--warn)}
+.doc .warn>b:first-child{color:var(--warn)}
+.step{display:flex;gap:10px;margin:12px 0;align-items:flex-start}
+.step b.n{flex:none;width:24px;height:24px;border-radius:var(--rad);background:var(--acc);color:var(--accfg);display:flex;
+ align-items:center;justify-content:center;font-size:13px;font-weight:700;margin-top:1px}
+.step>div{flex:1;min-width:0}
+.step~:is(figure,.note,.warn,.tw,pre,.flash):has(~.step){margin-left:34px}
+.doc figure{margin:16px 0}
+.doc figure img{display:block;max-width:100%;height:auto;margin:0 auto;border-radius:var(--rad)}
+.doc figure img[src$=".svg"]{background:#fff}
+.doc figcaption{font-size:12.5px;color:var(--mute);text-align:center;margin-top:6px}
+kbd{font:12.5px var(--mono);background:var(--card2);border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--rad);padding:1px 6px;white-space:nowrap}
+.mono{font-family:var(--mono);font-size:.9em}
+.hl{background:var(--hov)!important;transition:background .3s}
+@media (max-width:600px){
+ .tw{overflow:visible}
+ .doc table,.doc tbody,.doc tr,.doc td{display:block;width:auto}
+ .doc thead{display:none}
+ .doc tr{border-bottom:1px solid var(--line);padding:8px 0}
+ .doc td{border:0;padding:2px 0}
+ .doc td:first-child{font-weight:600}
+ .doc td:not(:first-child)::before{content:attr(data-th);display:block;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin-top:4px}
+ .doc pre{white-space:pre-wrap;word-break:break-word}
+ .step~:is(figure,.note,.warn,.tw,pre,.flash):has(~.step){margin-left:0}
+}
+
+/* Browser-Installation */
+.flash{margin:12px 0}
+esp-web-install-button{display:block}
+.flashbtn{min-height:44px;padding:0 20px;border:0;border-radius:var(--rad);background:var(--acc);color:var(--accfg);font-weight:700;font-size:15px;cursor:pointer}
+.flashbtn:hover{filter:brightness(1.1)}
+.msg{display:block;padding:10px 12px;border-radius:var(--rad);border-left:3px solid var(--acc);background:var(--card2);font-size:14px}
+.msg.warn{border-left-color:var(--warn);background:var(--warnbg)}
+/* Fußzeile */
+footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;padding:8px 16px 28px}
+
+/* ---------- Ab 1100 px: Menü fest links ---------- */
+@media (min-width:1100px){
+ #nav{top:calc(var(--hh) + var(--sat));width:var(--nw);z-index:25;padding:16px 12px 24px calc(12px + var(--sal));transform:none;visibility:visible}
+ html.navoff #nav{transform:translateX(-105%);visibility:hidden}
+ #shade{display:none}
+ main{max-width:none;margin:0 0 0 var(--nw);padding:80px 40px 40px;transition:margin-left .25s}
+ main>:not(h1){max-width:900px;margin-left:auto;margin-right:auto}
+ footer.copy{margin-left:var(--nw);transition:margin-left .25s}
+ html.navoff main,html.navoff footer.copy{margin-left:0}
+}
+@media (prefers-reduced-motion:reduce){
+ *,*::before,*::after{transition:none!important;scroll-behavior:auto!important}
+}
+
+/* ---------- Druckansicht ---------- */
+@media print{
+ :root,:root[data-theme]{--bg:#fff;--card:#fff;--card2:#f2f2f5;--fg:#000;--mute:#38383d;--line:#d0d0d6;--hov:#e9e9ee;--acc:#5f6368;--accfg:#fff;--warn:#c2410c;--warnbg:#fbece4}
+ html,body{background:#fff}
+ body{padding:0}
+ #prog,#menuBtn,#nav,#shade,#allBtn,.flash,.demobtn,.navc{display:none!important}
+ main,html.navoff main{margin:0!important;padding:0!important;max-width:none}
+ main>h1{position:static;height:auto;padding:0 0 12px;border:0;font-size:22px}
+ main>h1::before{display:none}
+ .grp>section{display:block!important;break-inside:auto}
+ .grp>h2{break-after:avoid}
+ h2.coll::after{display:none}
+ .doc h3{break-after:avoid}
+ figure,.note,.warn,tr{break-inside:avoid}
+ a.row{min-height:0}
+ footer.copy{margin:0}
+}
+</style>
+</head>
+<body>
+<div id="prog" aria-hidden="true"></div>
+<button id="menuBtn" type="button" aria-controls="nav" aria-expanded="false" aria-label="Menü / Menu">☰</button>
+
+<nav id="nav" aria-hidden="true" aria-label="Menü / Menu">
+ <div class="navopt">
+  <label for="sLang">Sprache / Language</label>
+  <select id="sLang"><option value="de">Deutsch</option><option value="en">English</option></select>
+ </div>
+ <div class="navopt">
+  <label for="sTheme">Darstellung / Appearance</label>
+  <select id="sTheme"><option value="auto">Automatisch</option><option value="light">Hell</option><option value="dark">Dunkel</option></select>
+ </div>
+ <h3><span data-l="de">Abschnitte</span><span data-l="en">Sections</span></h3>
+ <a href="#projekt"><span data-l="de">Projekt</span><span data-l="en">Project</span></a>
+ <a href="#links"><span data-l="de">Links &amp; Dokumente</span><span data-l="en">Links &amp; documents</span></a>
+ <a href="#ueberblick"><span data-l="de">Überblick</span><span data-l="en">Overview</span></a>
+ <a href="#hardware"><span data-l="de">Hardware</span><span data-l="en">Hardware</span></a>
+ <a href="#installation"><span data-l="de">Installation</span><span data-l="en">Installation</span></a>
+ <a href="#bedienung"><span data-l="de">Bedienung</span><span data-l="en">Operation</span></a>
+ <a href="#technik"><span data-l="de">Technik</span><span data-l="en">How it works</span></a>
+ <a href="#fehlersuche"><span data-l="de">Fehlersuche</span><span data-l="en">Troubleshooting</span></a>
+ <a href="#herkunft"><span data-l="de">Herkunft und Lizenzen</span><span data-l="en">Origin and licenses</span></a>
+</nav>
+
+<main>
+ <h1><span class="ttl"><span data-l="de">Wetterstation</span><span data-l="en">Weather Station</span></span></h1>
+
+ <div class="grp" id="g-projekt">
+  <h2 id="projekt"><span data-l="de">Projekt</span><span data-l="en">Project</span>
+   <button id="allBtn" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path id="allIc" d="M4 3l4 4 4-4M4 9l4 4 4-4"/></svg><span class="tx"></span></button>
+  </h2>
+  <section class="intro">
+   <div class="hero">
+    <p class="ht"><span data-l="de">Wetter und Vorhersage auf dem kleinen Display</span><span data-l="en">Weather and forecast on a small display</span></p>
+    <p data-l="de">Eine Wetterstation für das LILYGO T-Display-S3: vier Ansichten, bis zu acht Orte, eingerichtet im Browser. Ohne API-Schlüssel, ohne Konto.</p>
+    <p data-l="en">A weather station for the LILYGO T-Display-S3: four views, up to eight places, set up in the browser. No API key, no account.</p>
+    <div class="shows">
+     <figure><canvas class="lcd" width="320" height="170" role="img" aria-label="Jetzt / Now"></canvas>
+      <figcaption data-l="de"><b>Jetzt</b>Alles Wichtige auf einen Blick</figcaption><figcaption data-l="en"><b>Now</b>Everything important at a glance</figcaption></figure>
+     <figure><canvas class="lcd" width="320" height="170" role="img" aria-label="24 Stunden / 24 hours"></canvas>
+      <figcaption data-l="de"><b>24 Stunden</b>Temperaturkurve und Regen</figcaption><figcaption data-l="en"><b>24 hours</b>Temperature curve and rain</figcaption></figure>
+     <figure><canvas class="lcd" width="320" height="170" role="img" aria-label="7 Tage / 7 days"></canvas>
+      <figcaption data-l="de"><b>7 Tage</b>Ein Balken je Tag, gleiche Skala</figcaption><figcaption data-l="en"><b>7 days</b>One bar per day, same scale</figcaption></figure>
+     <figure><canvas class="lcd" width="320" height="170" role="img" aria-label="Sonne und Mond / Sun and moon"></canvas>
+      <figcaption data-l="de"><b>Sonne und Mond</b>Tageslänge und Mondphase</figcaption><figcaption data-l="en"><b>Sun and moon</b>Length of day and moon phase</figcaption></figure>
+    </div>
+    <div class="pick" id="pick" role="group" aria-label="Beispielwetter / Sample weather">
+     <button type="button" data-s="0" aria-pressed="false"><span data-l="de">Sonne</span><span data-l="en">Sun</span></button>
+     <button type="button" data-s="1" aria-pressed="true"><span data-l="de">Wolken</span><span data-l="en">Clouds</span></button>
+     <button type="button" data-s="2" aria-pressed="false"><span data-l="de">Regen</span><span data-l="en">Rain</span></button>
+     <button type="button" data-s="3" aria-pressed="false"><span data-l="de">Schnee</span><span data-l="en">Snow</span></button>
+     <button type="button" data-s="4" aria-pressed="false"><span data-l="de">Gewitter</span><span data-l="en">Thunderstorm</span></button>
+     <button type="button" data-s="5" aria-pressed="false"><span data-l="de">Nebel</span><span data-l="en">Fog</span></button>
+     <button type="button" id="night" aria-pressed="false"><span data-l="de">Nacht</span><span data-l="en">Night</span></button>
+    </div>
+    <p style="text-align:center;font-size:14px" data-l="de">Beispielwetter, gezeichnet vom selben Code wie auf dem Board.</p>
+    <p style="text-align:center;font-size:14px" data-l="en">Sample weather, drawn by the same code as on the board.</p>
+    <p class="msg warn" id="noShow" hidden></p>
+    <p class="go"><a class="demobtn" href="demo/" target="_blank" rel="noopener"><span data-l="de">Demo öffnen: mit echtem Wetter für deinen Ort</span><span data-l="en">Open the demo: with real weather for your place</span> ↗</a></p>
+   </div>
+  </section>
+ </div>
+
+ <div class="grp">
+  <h2 id="links" class="coll" role="button" tabindex="0" aria-expanded="true"><span data-l="de">Links &amp; Dokumente</span><span data-l="en">Links &amp; documents</span></h2>
+  <section class="tiles">
+   <a class="row" href="https://github.com/H0LZH0LZ/esp32-weather-station" target="_blank" rel="noopener"><span><span class="t">GitHub</span><small class="note" data-l="de">Quellcode</small><small class="note" data-l="en">Source code</small></span></a>
+   <a class="row" href="demo/" target="_blank" rel="noopener"><span><span class="t">Demo</span><small class="note" data-l="de">Einstellungsseite und Display im Browser</small><small class="note" data-l="en">Settings page and display in the browser</small></span></a>
+   <a class="row" href="#installation"><span><span class="t"><span data-l="de">Firmware installieren</span><span data-l="en">Install firmware</span></span><small class="note" data-l="de">Direkt aus dem Browser auf das Board</small><small class="note" data-l="en">Straight from the browser to the board</small></span></a>
+   <a class="row" data-l="de" href="https://github.com/H0LZH0LZ/esp32-weather-station/blob/master/README.md" target="_blank" rel="noopener"><span><span class="t">Anleitung (README)</span><small class="note">Kurzfassung auf GitHub</small></span></a>
+   <a class="row" data-l="en" href="https://github.com/H0LZH0LZ/esp32-weather-station/blob/master/README.en.md" target="_blank" rel="noopener"><span><span class="t">Guide (README)</span><small class="note">Short version on GitHub</small></span></a>
+   <a class="row" href="https://open-meteo.com/" target="_blank" rel="noopener"><span><span class="t">Open-Meteo</span><small class="note" data-l="de">Quelle der Wetterdaten</small><small class="note" data-l="en">Source of the weather data</small></span></a>
+   <a class="row" href="https://github.com/sfrechette/weather-micro-station" target="_blank" rel="noopener"><span><span class="t">Weather Micro Station</span><small class="note" data-l="de">Vorlage von Stéphane Fréchette</small><small class="note" data-l="en">Original by Stéphane Fréchette</small></span></a>
+  </section>
+ </div>
+
+ <div class="grp">
+  <h2 id="ueberblick" class="coll" role="button" tabindex="0" aria-expanded="true"><span class="num">1</span><span data-l="de">Überblick</span><span data-l="en">Overview</span></h2>
+  <section class="doc">
+   <div data-l="de">
+<p>Die Wetterstation zeigt Wetter und Vorhersage für bis zu acht Orte. Die Daten kommen von <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, einen API-Schlüssel oder ein Konto brauchst du nicht. WLAN, Orte und Aussehen stellst du im Browser ein.</p>
+<div class="tw"><table><thead><tr><th>Ansicht</th><th>Inhalt</th></tr></thead><tbody>
+<tr><td data-th="Ansicht">Jetzt</td><td data-th="Inhalt">Temperatur, gefühlte Temperatur, Höchst- und Tiefstwert, Wind mit Richtung, Luftfeuchte, Luftdruck mit Tendenz, Regenwahrscheinlichkeit</td></tr>
+<tr><td data-th="Ansicht">24 Stunden</td><td data-th="Inhalt">Temperaturkurve, darunter Regen je Stunde</td></tr>
+<tr><td data-th="Ansicht">7 Tage</td><td data-th="Inhalt">Wetter, Regenmenge, Tiefst- und Höchstwert mit gemeinsamer Skala</td></tr>
+<tr><td data-th="Ansicht">Sonne und Mond</td><td data-th="Inhalt">Sonnenbahn, Auf- und Untergang, Tageslänge, Mondphase</td></tr>
+</tbody></table></div>
+<p>Die Wettersymbole sind dezent animiert. Fällt das Internet aus, bleiben die letzten Werte stehen und die Kopfzeile zeigt ihr Alter.</p>
+   </div>
+   <div data-l="en">
+<p>The weather station shows current weather and forecast for up to eight places. The data comes from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, you need neither an API key nor an account. Wi-Fi, places and appearance are set in the browser.</p>
+<div class="tw"><table><thead><tr><th>View</th><th>Content</th></tr></thead><tbody>
+<tr><td data-th="View">Now</td><td data-th="Content">Temperature, feels-like temperature, high and low, wind with direction, humidity, pressure with trend, chance of rain</td></tr>
+<tr><td data-th="View">24 hours</td><td data-th="Content">Temperature curve with hourly rain below</td></tr>
+<tr><td data-th="View">7 days</td><td data-th="Content">Weather, amount of rain, low and high on a shared scale</td></tr>
+<tr><td data-th="View">Sun and moon</td><td data-th="Content">Path of the sun, sunrise and sunset, length of day, moon phase</td></tr>
+</tbody></table></div>
+<p>The weather icons are gently animated. If the internet fails, the last values stay on screen and the header shows their age.</p>
+   </div>
+  </section>
+ </div>
+
+ <div class="grp">
+  <h2 id="hardware" class="coll" role="button" tabindex="0" aria-expanded="true"><span class="num">2</span><span data-l="de">Hardware</span><span data-l="en">Hardware</span></h2>
+  <section class="doc">
+   <div data-l="de">
+<p>Es wird nur das <a href="https://github.com/Xinyuan-LilyGO/T-Display-S3" target="_blank" rel="noopener">LILYGO T-Display-S3</a> gebraucht: ESP32-S3 mit 1,9″-Display (ST7789, 320 × 170 Pixel), 16 MB Flash, 8 MB PSRAM und zwei Tasten. Keine Verkabelung. Die Touch-Version geht auch, Touch wird nicht benutzt.</p>
+<div class="warn"><b>Achtung:</b> Die AMOLED-, Pro- und Long-Versionen haben andere Displays und werden nicht unterstützt.</div>
+<div class="tw"><table><thead><tr><th>Funktion</th><th>GPIO</th></tr></thead><tbody>
+<tr><td data-th="Funktion">Daten D0 bis D7</td><td data-th="GPIO">39, 40, 41, 42, 45, 46, 47, 48</td></tr>
+<tr><td data-th="Funktion">WR / RD / DC / CS / RST</td><td data-th="GPIO">8 / 9 / 7 / 6 / 5</td></tr>
+<tr><td data-th="Funktion">Hintergrundlicht</td><td data-th="GPIO">38</td></tr>
+<tr><td data-th="Funktion">Display-Strom</td><td data-th="GPIO">15</td></tr>
+<tr><td data-th="Funktion">Tasten BOOT / KEY</td><td data-th="GPIO">0 / 14</td></tr>
+</tbody></table></div>
+
+   </div>
+   <div data-l="en">
+<p>All you need is the <a href="https://github.com/Xinyuan-LilyGO/T-Display-S3" target="_blank" rel="noopener">LILYGO T-Display-S3</a>: an ESP32-S3 with a 1.9″ display (ST7789, 320 × 170 pixels), 16 MB flash, 8 MB PSRAM and two buttons. No wiring. The touch version works too, touch is not used.</p>
+<div class="warn"><b>Note:</b> the AMOLED, Pro and Long versions have different displays and are not supported.</div>
+<div class="tw"><table><thead><tr><th>Function</th><th>GPIO</th></tr></thead><tbody>
+<tr><td data-th="Function">Data D0 to D7</td><td data-th="GPIO">39, 40, 41, 42, 45, 46, 47, 48</td></tr>
+<tr><td data-th="Function">WR / RD / DC / CS / RST</td><td data-th="GPIO">8 / 9 / 7 / 6 / 5</td></tr>
+<tr><td data-th="Function">Backlight</td><td data-th="GPIO">38</td></tr>
+<tr><td data-th="Function">Display power</td><td data-th="GPIO">15</td></tr>
+<tr><td data-th="Function">Buttons BOOT / KEY</td><td data-th="GPIO">0 / 14</td></tr>
+</tbody></table></div>
+
+   </div>
+  </section>
+ </div>
+
+ <div class="grp">
+  <h2 id="installation" class="coll" role="button" tabindex="0" aria-expanded="true"><span class="num">3</span><span data-l="de">Installation</span><span data-l="en">Installation</span></h2>
+  <section class="doc">
+   <div data-l="de">
+<h3>Im Browser</h3>
+<div class="step"><b class="n">1</b><div>Diese Seite in <b>Chrome oder Edge am Computer</b> öffnen.</div></div>
+<div class="step"><b class="n">2</b><div>Das T-Display-S3 mit einem USB-C-<b>Datenkabel</b> anschließen.</div></div>
+<div class="step"><b class="n">3</b><div>Auf <b>Firmware installieren</b> klicken und den Port wählen (meist „USB JTAG/serial debug unit“).</div></div>
+<div class="flash"><esp-web-install-button manifest="firmware/manifest.json">
+ <button slot="activate" type="button" class="flashbtn">Firmware installieren</button>
+ <span slot="unsupported" class="msg warn">Dieser Browser unterstützt kein Web Serial. Bitte Chrome oder Edge am Computer verwenden.</span>
+ <span slot="not-allowed" class="msg warn">Die Installation geht nur über HTTPS oder localhost.</span>
+</esp-web-install-button></div>
+<div class="step"><b class="n">4</b><div>Bei der <b>ersten</b> Installation <b>Gerät löschen</b> ankreuzen. Bei einem <b>Update</b> nicht ankreuzen, dann bleiben WLAN, Orte und Einstellungen erhalten.</div></div>
+<div class="step"><b class="n">5</b><div>Zum Schluss <kbd>RST</kbd> drücken.</div></div>
+<h3 id="einrichten">Einrichten</h3>
+<div class="step"><b class="n">1</b><div>Das Handy mit dem WLAN <b>Weather-Station</b> verbinden. Ab Werk ist es ohne Passwort.</div></div>
+<div class="step"><b class="n">2</b><div>Die Einstellungsseite öffnet sich meist von selbst, sonst <code>http://192.168.4.1</code> aufrufen.</div></div>
+<div class="step"><b class="n">3</b><div>Unter <b>WLAN</b> das eigene Netz suchen, antippen, Passwort eingeben und speichern.</div></div>
+<div class="step"><b class="n">4</b><div>Das Handy wieder mit dem Heimnetz verbinden und <code>http://weather-station.local</code> öffnen. Klappt das nicht: Das Display zeigt auch die IP-Adresse.</div></div>
+<div class="step"><b class="n">5</b><div>Unter <b>Orte</b> deinen Ort suchen und antippen.</div></div>
+<h3>Mit PlatformIO</h3><p>Für eigene Änderungen. Bibliotheken und Compiler lädt PlatformIO beim ersten Bauen selbst.</p><pre><code>git clone https://github.com/H0LZH0LZ/esp32-weather-station
+cd esp32-weather-station
+pio run -t upload</code></pre>
+   </div>
+   <div data-l="en">
+<h3>In the browser</h3>
+<div class="step"><b class="n">1</b><div>Open this page in <b>Chrome or Edge on a computer</b>.</div></div>
+<div class="step"><b class="n">2</b><div>Connect the T-Display-S3 with a USB-C <b>data cable</b>.</div></div>
+<div class="step"><b class="n">3</b><div>Click <b>Install firmware</b> and choose the port (usually “USB JTAG/serial debug unit”).</div></div>
+<div class="flash"><esp-web-install-button manifest="firmware/manifest.json">
+ <button slot="activate" type="button" class="flashbtn">Install firmware</button>
+ <span slot="unsupported" class="msg warn">This browser does not support Web Serial. Please use Chrome or Edge on a computer.</span>
+ <span slot="not-allowed" class="msg warn">Installing only works over HTTPS or on localhost.</span>
+</esp-web-install-button></div>
+<div class="step"><b class="n">4</b><div>On the <b>first</b> install, tick <b>Erase device</b>. For an <b>update</b> leave it unticked, then Wi-Fi, places and settings are kept.</div></div>
+<div class="step"><b class="n">5</b><div>Finally press <kbd>RST</kbd>.</div></div>
+<h3>Setting up</h3>
+<div class="step"><b class="n">1</b><div>Connect your phone to the Wi-Fi <b>Weather-Station</b>. It has no password by default.</div></div>
+<div class="step"><b class="n">2</b><div>The settings page usually opens by itself, otherwise go to <code>http://192.168.4.1</code>.</div></div>
+<div class="step"><b class="n">3</b><div>Under <b>Wi-Fi</b>, search for your network, tap it, enter the password and save.</div></div>
+<div class="step"><b class="n">4</b><div>Reconnect the phone to your home network and open <code>http://weather-station.local</code>. If that fails, the display also shows the IP address.</div></div>
+<div class="step"><b class="n">5</b><div>Under <b>Places</b>, search for your place and tap it.</div></div>
+<h3>With PlatformIO</h3><p>For your own changes. PlatformIO fetches libraries and compiler on the first build.</p><pre><code>git clone https://github.com/H0LZH0LZ/esp32-weather-station
+cd esp32-weather-station
+pio run -t upload</code></pre>
+   </div>
+  </section>
+ </div>
+
+ <div class="grp">
+  <h2 id="bedienung" class="coll" role="button" tabindex="0" aria-expanded="true"><span class="num">4</span><span data-l="de">Bedienung</span><span data-l="en">Operation</span></h2>
+  <section class="doc">
+   <div data-l="de">
+<div class="tw"><table><thead><tr><th>Taste</th><th>Kurz drücken</th><th>Lang drücken (0,7 s)</th></tr></thead><tbody>
+<tr><td data-th="Taste"><kbd>BOOT</kbd></td><td data-th="Kurz drücken">nächste Ansicht</td><td data-th="Lang drücken (0,7 s)">WLAN-Info anzeigen und Setup-WLAN für 5 Minuten öffnen</td></tr>
+<tr><td data-th="Taste"><kbd>KEY</kbd></td><td data-th="Kurz drücken">nächster gespeicherter Ort</td><td data-th="Lang drücken (0,7 s)">Helligkeit in vier Stufen</td></tr>
+</tbody></table></div>
+<p>Ist das Display nachts gedimmt, macht der erste Druck es nur für 15 Sekunden hell.</p>
+<h3>Einstellungen im Browser</h3>
+<p>Das Board hat eine eigene Einstellungsseite. In der <a href="demo/" target="_blank" rel="noopener">Demo</a> kannst du sie ohne Board ausprobieren.</p>
+<ul><li><b>Orte:</b> suchen, bis zu acht speichern, umschalten</li><li><b>Ansichten:</b> einzeln an oder aus, auf Wunsch automatischer Wechsel</li><li><b>Einheiten:</b> °C oder °F, km/h, m/s oder mph, 24 oder 12 Stunden</li><li><b>Display:</b> dunkel, hell oder nach Sonnenstand, Helligkeit, Nachtabsenkung, Bild drehen</li><li><b>WLAN, Status, Protokoll, Zurücksetzen</b></li></ul>
+<p>Oben siehst du das Live-Bild des Displays. Jede Änderung wirkt sofort und bleibt gespeichert.</p>
+<div class="note">Die Einstellungsseite hat kein eigenes Passwort: Wer im selben WLAN ist, kann die Anzeige verstellen. Gespeicherte WLAN-Passwörter zeigt sie nie an. Für das Setup-WLAN kannst du ein Passwort festlegen.</div>
+   </div>
+   <div data-l="en">
+<div class="tw"><table><thead><tr><th>Button</th><th>Short press</th><th>Long press (0.7 s)</th></tr></thead><tbody>
+<tr><td data-th="Button"><kbd>BOOT</kbd></td><td data-th="Short press">next view</td><td data-th="Long press (0.7 s)">show Wi-Fi info and open the setup Wi-Fi for 5 minutes</td></tr>
+<tr><td data-th="Button"><kbd>KEY</kbd></td><td data-th="Short press">next saved place</td><td data-th="Long press (0.7 s)">brightness in four steps</td></tr>
+</tbody></table></div>
+<p>When the display is dimmed at night, the first press only brightens it for 15 seconds.</p>
+<h3>Settings in the browser</h3>
+<p>The board has its own settings page. Try it without a board in the <a href="demo/" target="_blank" rel="noopener">demo</a>.</p>
+<ul><li><b>Places:</b> search, save up to eight, switch between them</li><li><b>Views:</b> on or off one by one, automatic switching if you like</li><li><b>Units:</b> °C or °F, km/h, m/s or mph, 24 or 12 hours</li><li><b>Display:</b> dark, light or following the sun, brightness, dimming at night, rotate image</li><li><b>Wi-Fi, status, log, reset</b></li></ul>
+<p>The live view of the display is at the top. Every change applies at once and is saved.</p>
+<div class="note">The settings page has no password of its own: anyone on the same Wi-Fi can change the display. It never shows saved Wi-Fi passwords. You can set a password for the setup Wi-Fi.</div>
+   </div>
+  </section>
+ </div>
+
+ <div class="grp">
+  <h2 id="technik" class="coll" role="button" tabindex="0" aria-expanded="true"><span class="num">5</span><span data-l="de">Technik</span><span data-l="en">How it works</span></h2>
+  <section class="doc">
+   <div data-l="de">
+<ul><li><b>Ein Zeichencode für alles:</b> Die Anzeige entsteht in einem Bildspeicher und weiß nichts vom Display. Darum läuft auf dem Board, in den Tests am PC und auf dieser Seite (als WebAssembly) derselbe Code.</li>
+<li><b>Flüssig trotz Abruf:</b> WLAN, Webserver und Abruf laufen getrennt von der Anzeige auf dem zweiten Prozessorkern.</li>
+<li><b>Wetterdaten:</b> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, alle 15 Minuten für jeden gespeicherten Ort, verschlüsselt und mit geprüftem Zertifikat. Bei Fehlern wächst der Abstand bis zum nächsten Versuch von 30 Sekunden auf 15 Minuten.</li>
+<li><b>Datenschutz:</b> Das Gerät schickt nur Koordinaten an Open-Meteo und fragt die Uhrzeit bei <code>pool.ntp.org</code> und <code>time.google.com</code> ab. Die Ortssuche läuft in deinem Browser.</li>
+<li><b>Mondphase:</b> auf dem Gerät berechnet.</li></ul>
+<h3>Selbst bauen</h3>
+<pre><code>pio run -t upload               # Firmware
+bash tests/run.sh               # Tests am PC
+bash tools/build_web.sh         # Einstellungsseite, Demo und Projektseite
+node tests/test_web.js          # Seiten in Chromium prüfen</code></pre>
+   </div>
+   <div data-l="en">
+<ul><li><b>One drawing code for everything:</b> the picture is drawn into a frame buffer that knows nothing about the display. So the board, the tests on a PC and this page (as WebAssembly) all run the same code.</li>
+<li><b>Smooth while loading:</b> Wi-Fi, web server and downloads run apart from the display on the second processor core.</li>
+<li><b>Weather data:</b> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, every 15 minutes for each saved place, encrypted and with a verified certificate. After errors the wait before the next attempt grows from 30 seconds to 15 minutes.</li>
+<li><b>Privacy:</b> the device only sends coordinates to Open-Meteo and gets the time from <code>pool.ntp.org</code> and <code>time.google.com</code>. The place search runs in your browser.</li>
+<li><b>Moon phase:</b> calculated on the device.</li></ul>
+<h3>Build it yourself</h3>
+<pre><code>pio run -t upload               # firmware
+bash tests/run.sh               # tests on a PC
+bash tools/build_web.sh         # settings page, demo and project page
+node tests/test_web.js          # check the pages in Chromium</code></pre>
+   </div>
+  </section>
+ </div>
+
+ <div class="grp">
+  <h2 id="fehlersuche" class="coll" role="button" tabindex="0" aria-expanded="true"><span class="num">6</span><span data-l="de">Fehlersuche</span><span data-l="en">Troubleshooting</span></h2>
+  <section class="doc">
+   <div data-l="de">
+<div class="tw"><table><thead><tr><th>Problem</th><th>Abhilfe</th></tr></thead><tbody>
+<tr><td data-th="Problem">Board wird beim Installieren nicht gefunden</td><td data-th="Abhilfe">Datenkabel verwenden (viele USB-C-Kabel laden nur). Sonst <kbd>BOOT</kbd> halten, <kbd>RST</kbd> drücken, <kbd>BOOT</kbd> loslassen und neu versuchen.</td></tr>
+<tr><td data-th="Problem"><code>weather-station.local</code> geht nicht</td><td data-th="Abhilfe"><kbd>BOOT</kbd> lang drücken und die angezeigte IP-Adresse benutzen. Manche Router und Gastnetze lassen <code>.local</code>-Namen nicht durch.</td></tr>
+<tr><td data-th="Problem">Ortssuche meldet kein Internet</td><td data-th="Abhilfe">Im Setup-WLAN hat das Handy meist kein Internet. Erst das WLAN einrichten, dann im Heimnetz den Ort suchen.</td></tr>
+<tr><td data-th="Problem">Setup-WLAN erscheint wieder</td><td data-th="Abhilfe">Kein gespeichertes Netz ist erreichbar. Der ESP32 kann nur 2,4 GHz.</td></tr>
+<tr><td data-th="Problem">„Kein Wetter“ oder altes Alter in der Kopfzeile</td><td data-th="Abhilfe">Unter <b>Status</b> und <b>Protokoll</b> steht der Grund. „Daily API request limit exceeded“ heißt, dass über deine Internetadresse zu viele Abfragen liefen; am nächsten Tag geht es wieder.</td></tr>
+<tr><td data-th="Problem">Passwort des Setup-WLANs vergessen</td><td data-th="Abhilfe"><kbd>BOOT</kbd> lang drücken, das Display zeigt es an.</td></tr>
+<tr><td data-th="Problem">Display bleibt nachts dunkel</td><td data-th="Abhilfe">Eine Taste drücken. Unter <b>Display</b> lässt sich die Nachtabsenkung ändern.</td></tr>
+</tbody></table></div>
+<div class="note"><b>Stand:</b> Firmware, Anzeige und Seiten sind am PC und im Browser geprüft. Auf einem echten T-Display-S3 wurde die Firmware noch nicht getestet.</div>
+   </div>
+   <div data-l="en">
+<div class="tw"><table><thead><tr><th>Problem</th><th>Fix</th></tr></thead><tbody>
+<tr><td data-th="Problem">Board not found while installing</td><td data-th="Fix">Use a data cable (many USB-C cables only charge). Otherwise hold <kbd>BOOT</kbd>, press <kbd>RST</kbd>, release <kbd>BOOT</kbd> and try again.</td></tr>
+<tr><td data-th="Problem"><code>weather-station.local</code> does not work</td><td data-th="Fix">Long-press <kbd>BOOT</kbd> and use the IP address shown. Some routers and guest networks block <code>.local</code> names.</td></tr>
+<tr><td data-th="Problem">Place search reports no internet</td><td data-th="Fix">On the setup Wi-Fi your phone usually has no internet access. Set up the Wi-Fi first, then search from your home network.</td></tr>
+<tr><td data-th="Problem">The setup Wi-Fi shows up again</td><td data-th="Fix">No saved network is in range. The ESP32 only supports 2.4 GHz.</td></tr>
+<tr><td data-th="Problem">“No weather” or an old age in the header</td><td data-th="Fix"><b>Status</b> and <b>Log</b> give the reason. “Daily API request limit exceeded” means that too many requests came from your internet address; it works again the next day.</td></tr>
+<tr><td data-th="Problem">Forgot the setup Wi-Fi password</td><td data-th="Fix">Long-press <kbd>BOOT</kbd>, the display shows it.</td></tr>
+<tr><td data-th="Problem">Display stays dark at night</td><td data-th="Fix">Press a button. Dimming at night can be changed under <b>Display</b>.</td></tr>
+</tbody></table></div>
+<div class="note"><b>Status:</b> firmware, display and pages are checked on a PC and in the browser. The firmware has not been tested on a real T-Display-S3 yet.</div>
+   </div>
+  </section>
+ </div>
+
+ <div class="grp">
+  <h2 id="herkunft" class="coll" role="button" tabindex="0" aria-expanded="true"><span data-l="de">Herkunft und Lizenzen</span><span data-l="en">Origin and licenses</span></h2>
+  <section class="doc">
+<p data-l="de">Dieses Projekt steht unter der MIT-Lizenz. Es begann als Fork der Weather Micro Station von Stéphane Fréchette, Lizenztext und Urhebervermerk bleiben erhalten.</p><p data-l="en">This project is released under the MIT license. It started as a fork of the Weather Micro Station by Stéphane Fréchette, whose license text and copyright notice are kept.</p>
+<div class="tw"><table><thead><tr><th><span data-l="de">Baustein</span><span data-l="en">Component</span></th><th><span data-l="de">Wofür</span><span data-l="en">Purpose</span></th><th><span data-l="de">Lizenz</span><span data-l="en">License</span></th></tr></thead><tbody>
+<tr><td data-th="Baustein / Component"><a href="https://github.com/sfrechette/weather-micro-station" target="_blank" rel="noopener">Weather Micro Station</a></td><td data-th="Wofür / Purpose"><span data-l="de">Vorlage</span><span data-l="en">Original project</span></td><td data-th="Lizenz / License">MIT</td></tr>
+<tr><td data-th="Baustein / Component"><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></td><td data-th="Wofür / Purpose"><span data-l="de">Wetterdaten und Ortssuche, kostenlos für nichtkommerzielle Nutzung</span><span data-l="en">Weather data and place search, free for non-commercial use</span></td><td data-th="Lizenz / License"><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></td></tr>
+<tr><td data-th="Baustein / Component"><a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a></td><td data-th="Wofür / Purpose"><span data-l="de">Ortsdaten der Suche (über Open-Meteo)</span><span data-l="en">Place data of the search (via Open-Meteo)</span></td><td data-th="Lizenz / License">CC BY</td></tr>
+<tr><td data-th="Baustein / Component"><a href="https://github.com/H0LZH0LZ/esp32-DigitalRain-Matrix" target="_blank" rel="noopener">Formelregen</a></td><td data-th="Wofür / Purpose"><span data-l="de">WLAN-Verwaltung, Tasten, Gerüst der Seiten</span><span data-l="en">Wi-Fi handling, buttons, page framework</span></td><td data-th="Lizenz / License">MIT</td></tr>
+<tr><td data-th="Baustein / Component"><a href="https://github.com/H0LZH0LZ/esp32-mini-cpu" target="_blank" rel="noopener">ESP32 Mini CPU</a></td><td data-th="Wofür / Purpose"><span data-l="de">Automatischer Bau, deutsche Installation</span><span data-l="en">Automatic build, German installer</span></td><td data-th="Lizenz / License">MIT</td></tr>
+<tr><td data-th="Baustein / Component"><a href="https://github.com/lovyan03/LovyanGFX" target="_blank" rel="noopener">LovyanGFX</a></td><td data-th="Wofür / Purpose"><span data-l="de">Ansteuerung des Displays</span><span data-l="en">Display driver</span></td><td data-th="Lizenz / License">FreeBSD</td></tr>
+<tr><td data-th="Baustein / Component"><a href="https://github.com/bblanchon/ArduinoJson" target="_blank" rel="noopener">ArduinoJson</a></td><td data-th="Wofür / Purpose"><span data-l="de">Auswertung der Wetterdaten</span><span data-l="en">Parsing the weather data</span></td><td data-th="Lizenz / License">MIT</td></tr>
+<tr><td data-th="Baustein / Component"><a href="https://github.com/espressif/arduino-esp32" target="_blank" rel="noopener">Arduino-ESP32</a></td><td data-th="Wofür / Purpose"><span data-l="de">Grundlage der Firmware</span><span data-l="en">Firmware framework</span></td><td data-th="Lizenz / License">LGPL 2.1</td></tr>
+<tr><td data-th="Baustein / Component"><a href="https://github.com/impallari/Raleway" target="_blank" rel="noopener">Raleway</a></td><td data-th="Wofür / Purpose"><span data-l="de">Schrift auf Display und Seiten</span><span data-l="en">Font on display and pages</span></td><td data-th="Lizenz / License">SIL OFL 1.1</td></tr>
+<tr><td data-th="Baustein / Component"><a href="https://github.com/esphome/esp-web-tools" target="_blank" rel="noopener">ESP Web Tools</a></td><td data-th="Wofür / Purpose"><span data-l="de">Installation im Browser</span><span data-l="en">Installing from the browser</span></td><td data-th="Lizenz / License">Apache 2.0</td></tr>
+</tbody></table></div>
+<p data-l="de">Die Wettersymbole sind eigene Entwürfe.</p><p data-l="en">The weather icons are original drawings.</p>
+  </section>
+ </div>
+
+</main>
+
+<div id="shade" aria-hidden="true"></div>
+<footer class="copy"><a href="https://open-meteo.com/" target="_blank" rel="noopener"><span data-l="de">Wetterdaten von Open-Meteo.com</span><span data-l="en">Weather data by Open-Meteo.com</span></a> (CC BY 4.0) · © Christian Holz</footer>
+
+<script type="module" src="ewt/install-button.js"></script>
+<script src="display.js?v=0"></script>
+<script>
+(function () {
+'use strict';
+var root = document.documentElement;
+var $ = function (s, c) { return (c || document).querySelector(s); };
+var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
+var lang = function () { return root.lang === 'en' ? 'en' : 'de'; };
+var T = function (de, en) { return lang() === 'en' ? en : de; };
+var store = function (k, v) { try { localStorage.setItem(KEY + k, v); } catch (e) {} };
+var reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+/* ================= Menü ================= */
+var menuBtn = $('#menuBtn'), nav = $('#nav'), shade = $('#shade');
+var desk = matchMedia('(min-width:1100px)');
+function navShown() { return desk.matches ? !root.classList.contains('navoff') : root.classList.contains('navopen'); }
+function syncNav() {
+  var open = navShown();
+  menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  nav.setAttribute('aria-hidden', open ? 'false' : 'true');
+  if (open) { nav.removeAttribute('inert'); } else { nav.setAttribute('inert', ''); }
+  // Auf dem Handy wird ☰ bei offenem Menü zu ✕
+  menuBtn.textContent = (!desk.matches && open) ? '✕' : '☰';
+  menuBtn.setAttribute('aria-label', open ? T('Menü schließen', 'Close menu') : T('Menü', 'Menu'));
+}
+function setNav(open) {
+  if (desk.matches) {
+    root.classList.toggle('navoff', !open);
+    store('navoff', open ? '0' : '1');
+  } else {
+    root.classList.toggle('navopen', open);
+  }
+  syncNav();
+}
+menuBtn.addEventListener('click', function () { setNav(!navShown()); });
+shade.addEventListener('click', function () { setNav(false); });
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && !desk.matches && root.classList.contains('navopen')) { setNav(false); menuBtn.focus(); }
+});
+desk.addEventListener('change', function () { root.classList.remove('navopen'); syncNav(); spy(); });
+syncNav();
+
+/* ================= Auf-/Zuklappen und Sprünge ================= */
+var groups = $$('.grp').filter(function (g) { return $('h2.coll', g); });
+var allBtn = $('#allBtn');
+function setGroup(g, open) {
+  g.classList.toggle('closed', !open);
+  $('h2.coll', g).setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+function updateAllBtn() {
+  var anyClosed = groups.some(function (g) { return g.classList.contains('closed'); });
+  var txt = anyClosed ? T('Alle aufklappen', 'Expand all') : T('Alle einklappen', 'Collapse all');
+  $('.tx', allBtn).textContent = txt;
+  allBtn.title = txt;
+  allBtn.setAttribute('aria-label', txt);
+  // Doppelpfeil nach unten = aufklappen, nach oben = einklappen
+  $('#allIc').setAttribute('d', anyClosed ? 'M4 3l4 4 4-4M4 9l4 4 4-4' : 'M4 7l4-4 4 4M4 13l4-4 4 4');
+}
+groups.forEach(function (g) {
+  var h = $('h2.coll', g);
+  h.addEventListener('click', function () { setGroup(g, g.classList.contains('closed')); updateAllBtn(); spy(); });
+  h.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); h.click(); }
+  });
+});
+allBtn.addEventListener('click', function () {
+  var anyClosed = groups.some(function (g) { return g.classList.contains('closed'); });
+  groups.forEach(function (g) { setGroup(g, anyClosed); });
+  updateAllBtn(); spy();
+});
+function highlight(el) {
+  el.classList.add('hl');
+  setTimeout(function () { el.classList.remove('hl'); }, 1600);
+}
+/* Ziel sichtbar machen: zugeklappte Gruppe öffnen; true, wenn sie zu war */
+function reveal(id) {
+  var el = id && document.getElementById(id);
+  if (!el) { return null; }
+  var g = el.closest('.grp');
+  var wasClosed = !!(g && g.classList.contains('closed'));
+  if (g && (wasClosed || el.matches('h2.coll'))) { setGroup(g, true); updateAllBtn(); }
+  return { el: el, wasClosed: wasClosed };
+}
+document.addEventListener('click', function (e) {
+  var a = e.target.closest && e.target.closest('a[href^="#"]');
+  if (!a) { return; }
+  var id = a.getAttribute('href').slice(1);
+  var r = reveal(id);
+  if (!r) { return; }
+  if (nav.contains(a)) { lockLink = a; lockUntil = Date.now() + 800; markCur(a); }
+  if (!desk.matches && nav.contains(a)) { setNav(false); }
+  if (r.wasClosed) {
+    e.preventDefault();
+    history.pushState(null, '', '#' + id);
+    r.el.scrollIntoView({ block: 'center', behavior: reduced.matches ? 'auto' : 'smooth' });
+    highlight(r.el);
+  }
+});
+function openHash() {
+  var r = reveal(decodeURIComponent(location.hash.slice(1)));
+  if (r && r.wasClosed) { r.el.scrollIntoView({ block: 'center' }); highlight(r.el); }
+}
+window.addEventListener('hashchange', openHash);
+
+/* ================= Bildlauf: Fortschritt und Menümarkierung ================= */
+var prog = $('#prog'), header = $('main > h1');
+var navLinks = $$('#nav a[href^="#"]');
+var lockLink = null, lockUntil = 0, spyQueued = false, curChapter = null;
+var manualOpen = {};
+function scroller() {
+  var b = document.body, s = getComputedStyle(b).overflowY;
+  return ((s === 'auto' || s === 'scroll') && b.scrollHeight > b.clientHeight) ? b : (document.scrollingElement || root);
+}
+function linkAvailable(a) {   // Sprache passt (Faltung zählt nicht)
+  var l = a.getAttribute('data-l');
+  return !l || l === lang();
+}
+function markCur(a) {
+  navLinks.forEach(function (x) {
+    var on = x === a;
+    x.classList.toggle('cur', on);
+    if (on) { x.setAttribute('aria-current', 'true'); } else { x.removeAttribute('aria-current'); }
+  });
+  var g = a && a.closest('.navg');
+  var ch = g ? g.getAttribute('data-ch') : null;
+  if (ch !== curChapter) { curChapter = ch; manualOpen = {}; }
+  foldNav();
+}
+function spy() {
+  spyQueued = false;
+  var sc = scroller();
+  var max = sc.scrollHeight - sc.clientHeight;
+  var p = max > 0 ? Math.min(1, sc.scrollTop / max) : 0;
+  prog.style.transform = 'scaleX(' + p + ')';
+
+  var cur = null;
+  if (lockLink && Date.now() < lockUntil) {
+    cur = lockLink;
+  } else {
+    var line = header.getBoundingClientRect().bottom + 100;
+    var last = null;
+    navLinks.forEach(function (a) {
+      if (!linkAvailable(a)) { return; }
+      var t = document.getElementById(a.getAttribute('href').slice(1));
+      if (!t || t.offsetParent === null) { return; }
+      last = a;
+      if (t.getBoundingClientRect().top <= line) { cur = a; }
+    });
+    if (max > 0 && sc.scrollTop >= max - 2 && last) { cur = last; }
+    if (!cur) { cur = navLinks[0]; }
+  }
+  markCur(cur);
+}
+function queueSpy() { if (!spyQueued) { spyQueued = true; requestAnimationFrame(spy); } }
+document.addEventListener('scroll', function (e) {
+  if (e.target && e.target.nodeType === 1 && nav.contains(e.target)) { return; }
+  queueSpy();
+}, { capture: true, passive: true });
+window.addEventListener('resize', queueSpy);
+document.addEventListener('click', function () { setTimeout(spy, 350); });
+
+/* ================= Sprache und Darstellung ================= */
+var sLang = $('#sLang'), sTheme = $('#sTheme');
+var darkMq = matchMedia('(prefers-color-scheme: dark)');
+function themeNow() { var t = root.getAttribute('data-theme'); return t === 'light' || t === 'dark' ? t : 'auto'; }
+var onLang = [], onTheme = [];
+function applyLang() {
+  sLang.value = lang();
+  var o = sTheme.options;
+  o[0].text = T('Automatisch', 'Automatic'); o[1].text = T('Hell', 'Light'); o[2].text = T('Dunkel', 'Dark');
+  $$('.navg').forEach(function (g) {
+    var b = $('.navc', g);
+    if (b) { b.setAttribute('aria-label', T('Unterkapitel ein-/ausblenden', 'Show/hide subsections')); }
+  });
+  syncNav(); updateAllBtn();
+  onLang.forEach(function (f) { f(); });
+  queueSpy();
+}
+sLang.addEventListener('change', function () {
+  root.lang = sLang.value === 'en' ? 'en' : 'de';
+  store('lang', root.lang);
+  applyLang();
+});
+sTheme.value = themeNow();
+sTheme.addEventListener('change', function () {
+  var v = sTheme.value;
+  if (v === 'light' || v === 'dark') { root.setAttribute('data-theme', v); root.style.colorScheme = v; }
+  else { root.removeAttribute('data-theme'); root.style.colorScheme = ''; v = 'auto'; }
+  store('theme', v);
+  onTheme.forEach(function (f) { f(); });
+});
+darkMq.addEventListener('change', function () { onTheme.forEach(function (f) { f(); }); });
+
+/* ================= Sonderfunktionen ================= */
+/* a) Unterkapitel im Menü falten */
+function foldNav() {
+  $$('.navg').forEach(function (g) {
+    var ch = g.getAttribute('data-ch');
+    var open = ch === curChapter || !!manualOpen[ch];
+    g.classList.toggle('open', open);
+    var b = $('.navc', g);
+    if (b) { b.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+  });
+}
+$$('.navc').forEach(function (b) {
+  b.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var ch = b.closest('.navg').getAttribute('data-ch');
+    if (ch === curChapter) { return; }   // Kapitel der Lesestelle bleibt offen
+    manualOpen[ch] = !manualOpen[ch];
+    foldNav();
+  });
+});
+
+/* b) Fokusrahmen nur bei Tastaturbedienung */
+document.addEventListener('keydown', function (e) { if (e.key === 'Tab') { document.body.classList.add('kbd'); } });
+document.addEventListener('pointerdown', function () { document.body.classList.remove('kbd'); });
+
+/* c) Drucken: vorher alles aufklappen, danach Zustand wiederherstellen */
+var printClosed = null;
+window.addEventListener('beforeprint', function () {
+  printClosed = groups.filter(function (g) { return g.classList.contains('closed'); });
+  printClosed.forEach(function (g) { setGroup(g, true); });
+});
+window.addEventListener('afterprint', function () {
+  if (printClosed) { printClosed.forEach(function (g) { setGroup(g, false); }); printClosed = null; updateAllBtn(); }
+});
+
+/* ================= Laufende Anzeige (Firmware-Code als WebAssembly, display.js) ================= */
+(function () {
+  var D = null, scene = 1, night = false, running = false, t0 = Date.now();
+  var screens = $$('.lcd');
+  function fail() { $('#noShow').hidden = false; }
+  function draw(all) {
+    var ms = reduced.matches ? 1000 : Date.now() - t0 + 1000;
+    screens.forEach(function (c, i) {
+      var r = c.getBoundingClientRect();
+      if (all || (r.bottom > 0 && r.top < innerHeight)) { WeatherDisplay.paint(c, D.draw(i, ms)); }
+    });
+  }
+  function update() {
+    if (!running) { return; }
+    D.set('lang', lang() === 'en' ? 1 : 0);
+    D.scene(scene, night, ['München', 'Köln', 'Hamburg', 'Oberstdorf', 'Freiburg', 'Passau'][scene]);
+    draw(true);
+  }
+  onLang.push(function () {
+    $('#noShow').textContent = T('Die Anzeige kann in diesem Browser nicht gestartet werden.', 'The display cannot be started in this browser.');
+    update();
+  });
+  $$('#pick [data-s]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      scene = +b.getAttribute('data-s');
+      $$('#pick [data-s]').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      update();
+    });
+  });
+  $('#night').addEventListener('click', function () { night = !night; $('#night').setAttribute('aria-pressed', night ? 'true' : 'false'); update(); });
+  if (!window.WeatherDisplay) { fail(); return; }
+  try { D = new WeatherDisplay(); } catch (e) { fail(); return; }
+  D.ready.then(function () {
+    running = true;
+    update();
+    // Bei „weniger Bewegung“ stehendes Bild, sonst ruhige 12 Bilder pro Sekunde
+    setInterval(function () { if (!document.hidden && !reduced.matches) { draw(); } }, 80);
+  }).catch(fail);
+})();
+
+applyLang();
+openHash();
+})();
+</script>
+</body>
+</html>

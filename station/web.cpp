@@ -198,7 +198,12 @@ void begin() {
   post("/api/place", postPlace);
   post("/api/place/select", [] { result(state::selectPlace(index()), "notfound"); });
   post("/api/place/delete", [] { result(state::removePlace(index()), "notfound"); });
-  post("/api/button", [] { pressed = server.arg("k") == "key" ? Press::Key : Press::Boot; result("ok"); });
+  post("/api/button", [] {
+    const bool key = server.arg("k") == "key";
+    if (server.arg("long") == "1") pressed = key ? Press::KeyLong : Press::BootLong;
+    else pressed = key ? Press::Key : Press::Boot;
+    result("ok");
+  });
   post("/api/refresh", [] { feed::refresh(); result("ok"); });
   post("/api/wifi", postWifi);
   post("/api/wifi/delete", postWifiDelete);

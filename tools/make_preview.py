@@ -46,16 +46,18 @@ def main():
         subprocess.run([os.environ.get("CXX", "g++"), "-std=c++17", "-O2", "-o", exe, ROOT / "tools/preview.cpp",
                         *(ROOT / f"station/{f}.cpp" for f in ("canvas", "format", "icons", "moon", "sample", "views"))], check=True)
         for view, name in ((NOW, "jetzt"), (HOURS, "24-stunden"), (DAYS, "tage"), (SKY, "sonne-und-mond")):
-            sheet(frames(exe, view, 2), 1, 3, 0).save(img / f"{name}.png", optimize=True)
+            for en in (0, 1):
+                sheet(frames(exe, view, 2, en=en), 1, 2, 0).save(img / f"{name}{'-en' if en else ''}.png", optimize=True)
             shots = [f for s in range(6) for f in frames(exe, view, s)]
             shots += frames(exe, view, 0, night=1) + frames(exe, view, 1, night=1)
             shots += frames(exe, view, 0, light=1) + frames(exe, view, 2, light=1, en=1)
             sheet(shots, 2, 2).save(img / f"{name}-alle.png", optimize=True)
-        seq = [f for s in range(6) for f in frames(exe, NOW, s, n=30, ms=80)]
+        # GIF: die vier Ansichten nacheinander, dann noch einmal mit anderem Wetter
+        seq = [f for scene in (2, 0) for view in (NOW, HOURS, DAYS, SKY) for f in frames(exe, view, scene, n=25, ms=100)]
         seq = [f.resize((W * 2, H * 2), Image.NEAREST) for f in seq]
-        pal = sheet([f.resize((W, H)) for f in seq[::30]], 2).quantize(64)
+        pal = sheet([f.resize((W, H)) for f in seq[::25]], 2).quantize(96)
         seq = [f.quantize(palette=pal, dither=Image.Dither.NONE) for f in seq]
-        seq[0].save(img / "jetzt.gif", save_all=True, append_images=seq[1:], duration=80, loop=0, optimize=True)
+        seq[0].save(img / "vorschau.gif", save_all=True, append_images=seq[1:], duration=100, loop=0, optimize=True)
     for f in sorted(img.iterdir()):
         print(f.name, f.stat().st_size // 1024, "KB")
 

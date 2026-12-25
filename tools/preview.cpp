@@ -11,6 +11,7 @@ int main(int argc, char** argv) {
   Weather w;
   const bool night = atoi(argv[3]);
   sampleWeather(w, Scene(atoi(argv[2])), night);
+  w.sample = false;      // die README nennt die Werte Beispielwetter
   Options o;
   o.lang = atoi(argv[4]) ? Lang::En : Lang::De;
   o.light = atoi(argv[5]);

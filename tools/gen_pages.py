@@ -1,29 +1,32 @@
 #!/usr/bin/env python3
-"""Baut aus web/ die Einstellungsseite des Geräts und die Demo:
+"""Baut aus web/ alles, was der Browser bekommt:
 
-  station/webpage.h   Seite (gzip) und Schrift für die Firmware
-  docs/demo/          dieselbe Seite mit simuliertem Gerät
+  station/webpage.h   Einstellungsseite des Geräts (gzip) und Schrift, gehört ins Repository
+  site/               Projektseite, dazu demo/ (dieselbe Einstellungsseite mit simuliertem Gerät)
 
 Aufruf:  python3 tools/gen_pages.py emu.wasm    (macht tools/build_web.sh)
 """
 import base64
 import gzip
+import hashlib
 import re
 import shutil
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+SITE = ROOT / "site"
 NOTE = "ERZEUGT von tools/gen_pages.py, nicht von Hand ändern."
+DEMO_WEATHER = """<div class="dw">
+<label for="dweather" data-i="dw">Wetter in der Demo</label>
+<select id="dweather"><option value="live" data-i="dlive">Echte Werte</option><option value="0" data-i="d0">Sonne</option><option value="1" data-i="d1" selected>Wolken</option><option value="2" data-i="d2">Regen</option><option value="3" data-i="d3">Schnee</option><option value="4" data-i="d4">Gewitter</option><option value="5" data-i="d5">Nebel</option></select>
+<div id="dtime"><span class="lbl" data-i="dt">Tageszeit</span>
+<div class="seg"><input type="radio" name="dn" id="dn0" value="0" checked><label for="dn0" data-i="dday">Tag</label><input type="radio" name="dn" id="dn1" value="1"><label for="dn1" data-i="dnight">Nacht</label></div></div>
+</div>"""
 
 
 def read(p):
     return (ROOT / p).read_text(encoding="utf-8")
-
-
-def write(p, s):
-    (ROOT / p).parent.mkdir(parents=True, exist_ok=True)
-    (ROOT / p).write_text(s, encoding="utf-8")
 
 
 def c_array(name, data):
@@ -36,14 +39,22 @@ def main():
     device = re.sub(r"<!--.*?-->\n?", "", page.replace("<script>/*MOCK*/</script>\n", ""), flags=re.S)
     gz = gzip.compress(device.encode(), 9, mtime=0)
     font = (ROOT / "web/font.woff2").read_bytes()
-    write("station/webpage.h", f"// {NOTE}\n// Quelle: web/index.html; Schrift Raleway, SIL Open Font License (web/font-OFL.txt)\n"
-          "#pragma once\n#include <Arduino.h>\n\n" + c_array("PAGE_GZ", gz) + c_array("FONT_WOFF2", font))
+    (ROOT / "station/webpage.h").write_text(
+        f"// {NOTE}\n// Quelle: web/index.html; Schrift Raleway, SIL Open Font License (web/font-OFL.txt)\n"
+        "#pragma once\n#include <Arduino.h>\n\n" + c_array("PAGE_GZ", gz) + c_array("FONT_WOFF2", font), encoding="utf-8")
 
-    wasm = base64.b64encode(Path(sys.argv[1]).read_bytes()).decode()
-    demo = page.replace("/*MOCK*/", read("web/mock-api.js").replace("/*WASM*/", wasm)).replace(
-        "<!--DEMO-->", '<p class="demo" data-i="demo"><b>Demo:</b> Das ist die Seite, die dein Board ausliefert. Gerät und Wetter sind simuliert. Nur die Ortssuche fragt bei Open-Meteo an.</p>')
-    write("docs/demo/index.html", demo)
-    shutil.copy(ROOT / "web/font.woff2", ROOT / "docs/demo/font.woff2")
+    display = read("web/display.js").replace("/*WASM*/", base64.b64encode(Path(sys.argv[1]).read_bytes()).decode())
+    demo = page.replace("/*MOCK*/", display + read("web/mock-api.js")).replace("<!--DEMOWEATHER-->", DEMO_WEATHER).replace(
+        "<!--DEMO-->", '<p class="demo" data-i="demo"><b>Demo:</b> Das ist die Seite, die dein Board ausliefert. Das Gerät ist simuliert. Ortssuche und echte Werte kommen von Open-Meteo, alles andere bleibt in diesem Browser.</p>')
+    (SITE / "demo").mkdir(parents=True, exist_ok=True)
+    (SITE / "demo/index.html").write_text(demo, encoding="utf-8")
+    (SITE / "display.js").write_text(display, encoding="utf-8")
+    # Versionskennung, damit Browser nach einer Änderung nicht die alte Datei benutzen
+    tag = hashlib.sha256(display.encode()).hexdigest()[:8]
+    (SITE / "index.html").write_text(read("web/project.html").replace("display.js?v=0", f"display.js?v={tag}"), encoding="utf-8")
+    for d in (SITE, SITE / "demo"):
+        shutil.copy(ROOT / "web/font.woff2", d / "font.woff2")
+    shutil.copytree(ROOT / "web/ewt", SITE / "ewt", dirs_exist_ok=True)
     print(f"Einstellungsseite: {len(device.encode())} Bytes, komprimiert {len(gz)}; Demo {len(demo.encode()) // 1024} KB")
 
 

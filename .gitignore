@@ -64,3 +64,6 @@ coverage/
 
 # icons
 icons/
+
+# Deutsche ESP Web Tools, Zwischenschritt
+tools/ewt-de/work/

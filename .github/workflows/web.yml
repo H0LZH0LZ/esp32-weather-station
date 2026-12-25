@@ -1,0 +1,78 @@
+# Prüft und baut Firmware, Demo und Projektseite. Auf master wird das Ergebnis auf GitHub Pages veröffentlicht.
+#
+# Einmalig nötig: Repo-Einstellungen -> Pages -> Source: "GitHub Actions" (und bei einem Fork unter
+# "Actions" die Workflows erlauben). Danach: https://h0lzh0lz.github.io/esp32-weather-station/
+name: Bauen und veröffentlichen
+
+on:
+  push:
+    branches: [master, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: PlatformIO aus dem Cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio/packages
+            ~/.platformio/platforms
+            .pio/libdeps
+          key: pio-${{ hashFiles('platformio.ini') }}
+
+      - name: Werkzeuge
+        run: pip install platformio==6.1.18 ziglang==0.17.1
+
+      - name: Firmware, Demo und Projektseite bauen
+        run: bash tools/build_web.sh --firmware
+
+      - name: Einstellungsseite im Repository ist aktuell
+        run: git diff --exit-code --stat station/webpage.h || { echo "::error::Bitte tools/build_web.sh ausführen und station/webpage.h committen"; exit 1; }
+
+      - name: Tests am PC
+        run: bash tests/run.sh
+
+      - name: Seiten in Chromium prüfen
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+          node tests/test_web.js
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+        with:
+          path: site
+
+  deploy:
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

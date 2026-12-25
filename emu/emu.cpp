@@ -1,5 +1,6 @@
-// Browser: bindet den unveränderten Zeichencode der Firmware an JavaScript an (web/mock-api.js).
+// Browser: bindet den unveränderten Zeichencode der Firmware an JavaScript an (web/display.js).
 // Gebaut von tools/build_web.sh.
+#include "../station/openmeteo.h"
 #include "../station/rle.h"
 #include "../station/sample.h"
 #include "../station/settings.h"
@@ -13,6 +14,7 @@ static Settings settings;
 static Weather  weather;
 static char     place[48];
 static int64_t  now_ = SAMPLE_NOW;
+static char     input[65536], message[800];
 
 // Einstellungen aus derselben Tabelle wie in der Firmware. what: 0 kleinster, 1 größter Wert, 2 Standard
 EXPORT(params) int params_() { return PARAM_COUNT; }
@@ -29,17 +31,42 @@ EXPORT(scene) void scene_(int s, int night) {
   memcpy(weather.place, place, sizeof place);
   now_ = sampleTime(night);
 }
+// Echte Werte: JavaScript schreibt die Antwort nach input(), parse() wertet sie wie die Firmware aus
+EXPORT(url) const char* url_(double lat, double lon) { openmeteo::buildUrl(message, sizeof message, float(lat), float(lon)); return message; }
+EXPORT(input) char* input_(int length) { return length <= int(sizeof input) ? input : nullptr; }
+EXPORT(error) const char* error_() { return message; }
+EXPORT(parse) int parse_(int length, double utc) {
+  Weather w;
+  memcpy(w.place, place, sizeof place);
+  if (!openmeteo::parse(input, size_t(length), int64_t(utc), w, message, sizeof message)) return 1;
+  weather = w;
+  return 0;
+}
 // Zeichnet und packt ein Bild wie /api/screen, Rückgabe: Anzahl Bytes ab data()
 EXPORT(data) const uint8_t* data_() { return packed; }
-EXPORT(draw) int draw_(int view, double ms) {
+// utc 0 = Uhrzeit des Beispielwetters
+EXPORT(draw) int draw_(int view, double ms, double utc) {
+  const int64_t now = utc > 0 ? int64_t(utc) : now_;
   Canvas c(frame);
-  render(c, View(view), weather, settings.options(weather, now_), now_, uint32_t(ms));
+  render(c, View(view), weather, settings.options(weather, now), now, uint32_t(ms));
   return int(rleEncode(frame, Canvas::W * Canvas::H, packed));
 }
-EXPORT(info) int info_() {                                // Ersteinrichtung
+EXPORT(loading) int loading_() {
+  Canvas c(frame);
+  const Options o = settings.options(weather, now_);
+  renderMessage(c, o, o.lang == Lang::De ? "Lade Wetter …" : "Loading weather …", "");
+  return int(rleEncode(frame, Canvas::W * Canvas::H, packed));
+}
+EXPORT(info) int info_(int online) {                      // WLAN-Info, ohne Heimnetz: Ersteinrichtung
   Canvas c(frame);
   NetInfo n;
   n.ap = true;
+  if (online) {
+    n.known = n.online = true;
+    strcpy(n.ssid, "FRITZ!Box Demo");
+    strcpy(n.ip, "192.168.178.42");
+    strcpy(n.host, "weather-station");
+  }
   strcpy(n.apName, "Weather-Station");
   renderInfo(c, settings.options(weather, now_), n);
   return int(rleEncode(frame, Canvas::W * Canvas::H, packed));

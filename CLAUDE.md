@@ -2,25 +2,29 @@
 
 Wetterstation für das LILYGO T-Display-S3, Fork von sfrechette/weather-micro-station.
 
-**Stand:** Schritt 1 bis 4 aus [`STARTAUFTRAG.md`](STARTAUFTRAG.md) gebaut: vier Ansichten, Abruf von Open-Meteo,
-WLAN-Einrichtung, Ortssuche und Weboberfläche. **Noch nicht am Board getestet und noch nicht mit einer echten Vorhersage
-geprüft** (Open-Meteo lehnte Abfragen aus der Cloud-Umgebung mit „Daily API request limit exceeded“ ab): `bash tests/live.sh`
-nachholen, sobald es antwortet. Als Nächstes Schritt 5: Projektseite, Demo ausbauen (Beispielwetter durchschalten, echte
-Werte), READMEs, automatischer Bau. Die Einstellungsseite verlinkt die Projektseite schon.
+**Stand:** Schritt 1 bis 5 aus [`STARTAUFTRAG.md`](STARTAUFTRAG.md) gebaut (Version 0.9.0). Offen bis Version 1.0:
+Bestätigung am Board durch den Nutzer und `bash tests/live.sh` mit einer echten Vorhersage (Open-Meteo lehnte Abfragen aus der
+Cloud-Umgebung mit „Daily API request limit exceeded“ ab). Danach den Hinweis „noch nicht getestet“ in beiden READMEs und
+`web/project.html` ändern und die alte Vorlage (`src/`, `include/`, `docs/execution_flow.md`, `docs/images/`, `SECURITY_SETUP.md`,
+`generate_callgraph.py`, `tools/trace_functions.h`, Umgebung `lilygo-t-display-s3`) löschen. Schritt 6 (Regenradar) ist offen.
 Den Auftrag vor der Arbeit lesen und diesen Stand nach jedem Schritt aktualisieren. Standard-Branch ist `master`,
 nicht `main`; das gilt auch für den automatischen Bau.
 
 ## Aufbau
 - `station/` – neue Firmware (Umgebung `t-display-s3`, Standard). `canvas`, `icons`, `format`, `views`, `moon`,
   `openmeteo`, `sample`, `settings.h`, `rle.h` und `weather.h` kennen weder Arduino noch Display; nur `main.cpp`, `feed.*`, `net.*`, `web.*`, `state.*`, `log.*`, `button.*`, `board.h` und `lgfx_config.h` tun das.
-- `web/index.html` (Einstellungsseite), `web/mock-api.js` (simuliertes Gerät), `emu/emu.cpp` (Anzeige als WebAssembly).
-  Danach immer `bash tools/build_web.sh`: erzeugt `station/webpage.h` und `docs/demo/`. Schnittstelle: `station/web.h`.
+- `web/index.html` (Einstellungsseite), `web/mock-api.js` (simuliertes Gerät), `web/project.html` (Projektseite),
+  `web/display.js` und `emu/emu.cpp` (Anzeige als WebAssembly). Schnittstelle des Geräts: `station/web.h`.
+  Danach immer `bash tools/build_web.sh`: erzeugt `station/webpage.h` (committen, der automatische Bau prüft das) und `site/`
+  (nicht im Repository).
+- `web/ewt/` – ESP Web Tools auf Deutsch, gebaut mit `tools/ewt-de/`, übernommen aus esp32-mini-cpu.
+- `.github/workflows/web.yml` – prüft und baut jeden Push, veröffentlicht nur `master`. Version: `FIRMWARE_VERSION` in `station/config.h`.
 - Neue Einstellung: Zeile in `PARAMS` (`station/settings.h`), Bedienelement mit gleichem Schlüssel in `web/index.html`.
 - `src/`, `include/` – unveränderte Vorlage (Umgebung `lilygo-t-display-s3`, braucht `include/secrets.h`). Löschen, sobald
   die neue Firmware am Board bestätigt ist.
 - `bash tests/run.sh` – Tests am PC, finden auch überlappende und hinausragende Texte.
   `bash tests/live.sh` prüft die Auswertung mit einer echten Antwort. `tests/data/` enthält eine nachgebaute.
-- `node tests/test_web.js [Bilderordner]` – Einstellungsseite in Chromium: Handy/Desktop, hell/dunkel, beide Sprachen.
+- `node tests/test_web.js [Bilderordner]` – Projektseite, Demo und Einstellungsseite in Chromium: Handy/Desktop, hell/dunkel, beide Sprachen.
 - `python3 tools/make_preview.py` – Bilder und GIF in `docs/img/`. `python3 tools/make_fonts.py` – Schriften neu erzeugen.
 
 ## Entscheidungen

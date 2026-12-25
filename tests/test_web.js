@@ -1,23 +1,25 @@
-// Prüft die Einstellungsseite (docs/demo/) in Chromium: Handy und Desktop, hell und dunkel, beide Sprachen.
+// Prüft Projektseite und Einstellungsseite (site/, vorher tools/build_web.sh) in Chromium: Handy und Desktop, hell und dunkel, beide Sprachen.
 //   node tests/test_web.js [Ordner für Bilder]
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
-const root = path.join(__dirname, '../docs/demo'), out = process.argv[2];
+const root = path.join(__dirname, '../site'), out = process.argv[2];
 let bad = 0, n = 0;
 const check = (ok, what) => { n++; if (!ok) { bad++; console.log('FEHLER: ' + what); } };
 const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 49.35009, longitude: 8.13886, country: 'Deutschland', admin1: 'Rheinland-Pfalz' }, { name: 'Neustadt <b>', latitude: 50.1, longitude: 9.1, country: 'Deutschland' }] };
 
 (async () => {
-  const server = http.createServer((q, r) => { const f = path.join(root, q.url.split('?')[0] === '/' ? 'index.html' : path.basename(q.url.split('?')[0]));
-    fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'Content-Type': f.endsWith('html') ? 'text/html; charset=utf-8' : 'font/woff2' }); r.end(d); }); }).listen(0);
+  const server = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]), f = path.join(root, path.normalize(u.endsWith('/') ? u + 'index.html' : u));
+    fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'Content-Type': { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.woff2': 'font/woff2', '.json': 'application/json' }[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); }).listen(0);
   const url = `http://127.0.0.1:${server.address().port}/`, browser = await chromium.launch();
-  const open = async (o, query, block) => {
+  const open = async (o, query, { block, limit, time } = {}) => {
     const ctx = await browser.newContext(o), page = await ctx.newPage();
-    page.errors = [];
+    page.errors = []; page.forecasts = 0;
     page.on('pageerror', e => page.errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') page.errors.push(m.text()); });
     page.on('dialog', d => d.accept());
     await ctx.route('https://geocoding-api.open-meteo.com/**', r => block ? r.abort() : r.fulfill({ json: r.request().url().includes('nix') ? {} : HITS }));
-    await page.goto(url + query);
+    await ctx.route('https://api.open-meteo.com/**', r => { page.forecasts++; return r.fulfill(limit ? { status: 429, json: { error: true, reason: 'Daily API request limit exceeded. Please try again tomorrow.' } } : { path: path.join(__dirname, 'data/openmeteo-nachgebaut.json'), contentType: 'application/json' }); });
+    if (time) await page.clock.setFixedTime(time);
+    await page.goto(url + 'demo/' + query);
     await page.waitForFunction(() => document.querySelectorAll('#places .cur').length && document.querySelectorAll('#status .srow').length > 5 && live);
     return page;
   };
@@ -72,7 +74,46 @@ const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 49.350
   await p.click('#wipeBtn'); await waits(() => cfg, 'Werkszustand'); await p.waitForTimeout(400);
   if (out) await p.locator('#lcd').screenshot({ path: path.join(out, 'einrichtung.png') });
   check(!p.errors.length, 'Bedienung: ' + p.errors);
-  const offline = await open({ ...sizes.handy }, '?lang=de', true); await offline.fill('#q', 'Ulm'); await offline.click('#qBtn'); await offline.waitForFunction(() => /Suche nicht möglich/.test(document.querySelector('#msg').textContent)); check(true, 'Suche ohne Internet');
+  const offline = await open({ ...sizes.handy }, '?lang=de', { block: true }); await offline.fill('#q', 'Ulm'); await offline.click('#qBtn'); await offline.waitForFunction(() => /Suche nicht möglich/.test(document.querySelector('#msg').textContent)); check(true, 'Suche ohne Internet');
+  // Demo mit echten Werten (nachgebaute Antwort, passende Uhrzeit)
+  const SAMPLE = new Date(1781267520 * 1000), l = await open({ ...sizes.handy }, '?lang=de', { time: SAMPLE });
+  const lw = (f, what) => l.waitForFunction(f, null, { timeout: 4000 }).then(() => check(true, what), () => check(false, what));
+  check(l.forecasts === 0, 'ohne Zutun keine Abfrage bei Open-Meteo');
+  await l.fill('#q', 'Neustadt'); await l.click('#qBtn'); await l.locator('#hits .tap').first().click();
+  await lw(() => /Wetter geladen: Neustadt an der Weinstraße/.test(document.querySelector('#log').textContent) || (loadLog(), false), 'gesuchter Ort mit echten Werten');
+  check(await l.inputValue('#dweather') === 'live' && !await l.isVisible('#dtime') && l.forecasts === 1, 'Demo auf echte Werte umgeschaltet');
+  await l.waitForTimeout(400); if (out) await l.locator('#lcd').screenshot({ path: path.join(out, 'echt.png') });
+  const shotNow = () => l.evaluate(() => { let h = 0; for (const v of px) h = (h * 31 + v) | 0; return h; }), was = await shotNow();
+  await l.selectOption('#dweather', '3'); await l.click('label[for=dn1]'); await l.waitForTimeout(400); check(was !== await shotNow(), 'Beispielwetter umgeschaltet');
+  check(!l.errors.length, 'echte Werte: ' + l.errors);
+  const h = await open({ ...sizes.desktop }, '?lang=de');
+  await h.hover('[data-k=key]'); await h.mouse.down(); await h.waitForTimeout(800); await h.mouse.up(); await h.waitForTimeout(500);
+  check(await h.inputValue('#bright') === '55', 'KEY lang: Helligkeit');
+  const w0 = await h.evaluate(() => px.reduce((a, v) => (a * 31 + v) | 0, 0)); await h.hover('[data-k=boot]'); await h.mouse.down(); await h.waitForTimeout(800); await h.mouse.up(); await h.waitForTimeout(500);
+  check(w0 !== await h.evaluate(() => px.reduce((a, v) => (a * 31 + v) | 0, 0)), 'BOOT lang: WLAN-Info'); if (out) await h.locator('#lcd').screenshot({ path: path.join(out, 'info.png') });
+  const lim = await open({ ...sizes.handy }, '?lang=de', { limit: true }); await lim.selectOption('#dweather', 'live');
+  await lim.waitForFunction(() => { loadStatus(); return /Daily API request limit/.test(document.querySelector('#status').textContent); }, null, { polling: 300, timeout: 4000 }).then(() => check(true), () => check(false, 'Abfragegrenze wird angezeigt'));
+
+  // Projektseite
+  await Promise.all(Object.entries(sizes).flatMap(([size, o]) => ['light', 'dark'].flatMap(colorScheme => ['de', 'en'].map(async lang => {
+    const name = `projekt-${size}-${colorScheme}-${lang}`, ctx = await browser.newContext({ ...o, colorScheme, deviceScaleFactor: 2 }), page = await ctx.newPage(), errors = [], foreign = [];
+    page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
+    page.on('request', r => { if (!r.url().startsWith(url) && !r.url().startsWith('data:')) foreign.push(r.url()); });
+    await page.goto(url + '?lang=' + lang); await page.waitForTimeout(500);
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name + ': Seite zu breit');
+    check(await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].some(f => f.status === 'loaded'); }), name + ': Schrift nicht geladen');
+    check(await page.evaluate(() => { const c = document.querySelector('.lcd'), d = c.getContext('2d').getImageData(0, 0, 320, 170).data; return new Set(d).size > 20; }), name + ': Anzeige leer');
+    const dead = await page.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].filter(a => !document.getElementById(a.getAttribute('href').slice(1))).map(a => a.href));
+    check(!dead.length, name + ': tote Sprungziele ' + dead);
+    const mixed = await page.evaluate(l => [...document.querySelectorAll('[data-l]')].filter(e => (e.dataset.l === l) !== !!e.getClientRects().length && !e.closest('nav,thead,.closed,esp-web-install-button')).length, lang);
+    check(!mixed, name + ': Sprachen gemischt ' + mixed);
+    const thin = await page.evaluate(() => [...document.querySelectorAll('#pick button,.demobtn')].filter(e => e.getBoundingClientRect().height < 43.5).length);
+    check(!thin, name + ': Tippflächen zu klein');
+    if (out) await page.screenshot({ path: path.join(out, name + '.png'), fullPage: true });
+    if (size === 'desktop') { await page.click('#pick [data-s="3"]'); await page.click('#night'); await page.click('#allBtn'); check(await page.locator('.grp.closed').count() === 8, name + ': alle einklappen'); await page.click('#nav a[href="#technik"]'); check(await page.isVisible('#technik ~ section'), name + ': Menü öffnet Abschnitt'); }
+    check(!errors.length, name + ': ' + errors); check(!foreign.length, name + ': fremde Adressen ' + foreign);
+  }))));
   await browser.close(); server.close();
   console.log(`${n} Prüfungen, ${bad} Fehler`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
