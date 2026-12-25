@@ -34,14 +34,23 @@ def c_array(name, data):
     return f"static const uint8_t {name}[] PROGMEM = {{\n" + ",\n".join(rows) + f"\n}};\nstatic const size_t {name}_LEN = {len(data)};\n"
 
 
+def unpack(text):
+    """Seite und Schrift aus einer vorhandenen webpage.h"""
+    arrays = [bytes(map(int, a.replace("\n", "").split(","))) for a in re.findall(r"PROGMEM = \{\n(.*?)\n\};", text, re.S)]
+    return (gzip.decompress(arrays[0]), arrays[1]) if len(arrays) == 2 else None
+
+
 def main():
     page = read("web/index.html")
     device = re.sub(r"<!--.*?-->\n?", "", page.replace("<script>/*MOCK*/</script>\n", ""), flags=re.S)
     gz = gzip.compress(device.encode(), 9, mtime=0)
     font = (ROOT / "web/font.woff2").read_bytes()
-    (ROOT / "station/webpage.h").write_text(
-        f"// {NOTE}\n// Quelle: web/index.html; Schrift Raleway, SIL Open Font License (web/font-OFL.txt)\n"
-        "#pragma once\n#include <Arduino.h>\n\n" + c_array("PAGE_GZ", gz) + c_array("FONT_WOFF2", font), encoding="utf-8")
+    header = ROOT / "station/webpage.h"
+    text = (f"// {NOTE}\n// Quelle: web/index.html; Schrift Raleway, SIL Open Font License (web/font-OFL.txt)\n"
+            "#pragma once\n#include <Arduino.h>\n\n" + c_array("PAGE_GZ", gz) + c_array("FONT_WOFF2", font))
+    # gzip packt je nach zlib-Version anders. Bei gleichem Inhalt bleibt die Datei, wie sie ist
+    if not header.exists() or unpack(header.read_text(encoding="utf-8")) != (device.encode(), font):
+        header.write_text(text, encoding="utf-8")
 
     display = read("web/display.js").replace("/*WASM*/", base64.b64encode(Path(sys.argv[1]).read_bytes()).decode())
     demo = page.replace("/*MOCK*/", display + read("web/mock-api.js")).replace("<!--DEMOWEATHER-->", DEMO_WEATHER).replace(
