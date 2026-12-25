@@ -1,0 +1,59 @@
+#include "sample.h"
+#include <string.h>
+
+int64_t sampleTime(bool night) { return SAMPLE_NOW + (night ? 9 * 3600 : 0); }
+
+struct Preset {
+  const char* place;
+  float mean, swing;             // Tagesmittel und halbe Tagesschwankung in °C
+  float feels, pressure, change, wind;
+  int16_t from;
+  int8_t humidity, chance;
+  uint8_t code[8];               // je 3 Stunden, beginnend jetzt
+  float rain[8];                 // mm je Stunde in diesen 3 Stunden
+};
+
+static const Preset PRESETS[] = {
+  {"München",       20.5f, 6,    0.4f, 1021, 0.3f,  9, 250, 46,   3, {0, 0, 1, 0, 0, 1, 1, 2},          {}},
+  {"Köln",          15,    4,   -0.8f, 1014, -0.6f, 17, 280, 64, 15, {2, 2, 3, 3, 2, 1, 2, 3},          {}},
+  {"Hamburg",       12,    2.5f, -2.1f, 1002, -2.4f, 31, 235, 88, 85, {61, 63, 63, 61, 80, 3, 2, 80},   {0.6f, 2.1f, 1.7f, 0.5f, 0.3f, 0, 0, 0.4f}},
+  {"Oberstdorf",    -4,    3,   -5.2f, 1008, 1.6f, 14, 20,  91, 90, {73, 73, 75, 71, 3, 2, 85, 71},     {0.7f, 0.9f, 1.3f, 0.3f, 0, 0, 0.4f, 0.2f}},
+  {"Freiburg",      23,    7,    1.8f, 1009, -1.9f, 22, 210, 71, 70, {95, 96, 80, 3, 1, 0, 1, 2},       {3.4f, 6.2f, 0.9f, 0, 0, 0, 0, 0}},
+  {"Passau",        6,     3,   -1.2f, 1027, 0.1f,  4, 90,  98,   5, {45, 45, 48, 45, 45, 3, 2, 1},     {}},
+};
+
+void sampleWeather(Weather& w, Scene s, bool night) {
+  const Preset& p = PRESETS[int(s)];
+  static const float SHAPE[3] = {0.7f, 1.3f, 1.0f};          // Regen schwankt innerhalb der drei Stunden
+  const int64_t now = sampleTime(night);
+  w = Weather();
+  strcpy(w.place, p.place);
+  w.utcOffset = 7200;
+  w.updated = now - 240;
+  w.sample = true;
+  w.firstHour = now - now % 3600;
+  w.hours = Weather::HOURS;
+  const auto temp = [&](float hour) { return p.mean + p.swing * cosf((hour - 15.5f) * 6.2831853f / 24); };   // wärmste Zeit 15:30
+  const int start = int((w.firstHour + w.utcOffset) / 3600 % 24);
+  for (int i = 0; i < w.hours; i++) {
+    const int h = (start + i) % 24;
+    Hour& x = w.hour[i];
+    x.temp = temp(h);
+    x.day  = h >= 6 && h < 21;
+    x.code = p.code[i / 3 % 8];
+    x.rain = i ? p.rain[(i - 1) / 3] * SHAPE[i % 3] : 0;
+  }
+  w.todayMax = p.mean + p.swing;
+  w.todayMin = p.mean - p.swing;
+  Current& n = w.now;
+  n.temp = w.hour[0].temp;
+  n.feels = n.temp + p.feels;
+  n.pressure = p.pressure;
+  n.pressureChange = p.change;
+  n.wind = p.wind;
+  n.windFrom = p.from;
+  n.humidity = p.humidity;
+  n.rainChance = p.chance;
+  n.code = p.code[0];
+  n.day = w.hour[0].day;
+}

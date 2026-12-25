@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Erzeugt station/fonts/fonts.h aus Barlow Semi Condensed (SIL OFL 1.1, tools/ttf/).
+
+    pip install pillow fonttools
+    python3 tools/make_fonts.py
+
+4 Bit Deckkraft je Pixel, zeilenweise, linkes Pixel oben; jede Zeile beginnt auf einem Byte.
+"""
+from pathlib import Path
+
+from fontTools.ttLib import TTFont
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = Path(__file__).resolve().parent.parent
+# Ortsnamen kommen aus der Ortssuche, darum Latin-1 und Latin Extended-A vollständig
+LATIN = [*range(0x20, 0x7F), *range(0xA0, 0x180), *map(ord, "ȘșȚț–—‘’“”„…−")]
+DIGITS = [ord(c) for c in "0123456789−-–°,."]
+FONTS = [  # Name, Schnitt, Größe, Zeichen
+    ("SMALL", "Medium", 13, LATIN),
+    ("TEXT", "Medium", 17, LATIN),
+    ("VALUE", "SemiBold", 25, DIGITS + [ord(c) for c in ":%"]),
+    ("HUGE", "SemiBold", 82, DIGITS),
+]
+
+
+def main():
+    out = ["// ERZEUGT von tools/make_fonts.py aus Barlow Semi Condensed – nicht von Hand ändern.",
+           "// Copyright 2017 The Barlow Project Authors, SIL Open Font License 1.1 (fonts/OFL.txt)",
+           "#pragma once", '#include "../font.h"', ""]
+    for name, style, size, chars in FONTS:
+        path = ROOT / f"tools/ttf/BarlowSemiCondensed-{style}.ttf"
+        cmap = TTFont(path).getBestCmap()
+        font = ImageFont.truetype(str(path), size)
+        data, glyphs, missing = [], [], []
+        for cp in sorted(set(chars)):
+            if cp not in cmap:
+                missing.append(chr(cp))
+                continue
+            ch = chr(cp)
+            x0, y0, x1, y1 = font.getbbox(ch, anchor="ls")
+            w, h = max(0, x1 - x0), max(0, y1 - y0)
+            off = len(data)
+            if w and h:
+                img = Image.new("L", (w, h))
+                ImageDraw.Draw(img).text((-x0, -y0), ch, font=font, fill=255, anchor="ls")
+                px = [round(v / 17) for v in img.tobytes()]
+                for r in range(h):
+                    row = px[r * w:(r + 1) * w] + [0] * (w & 1)
+                    data += [row[i] << 4 | row[i + 1] for i in range(0, len(row), 2)]
+            glyphs.append(f"{{0x{cp:04X},{off},{x0},{y0},{w},{h},{round(font.getlength(ch))}}}")
+        cap = -font.getbbox("0", anchor="ls")[1]
+        out.append(f"static const Glyph FONT_{name}_GLYPHS[] = {{")
+        out += ["  " + ",".join(glyphs[i:i + 6]) + "," for i in range(0, len(glyphs), 6)]
+        out += ["};", f"static const uint8_t FONT_{name}_DATA[] = {{"]
+        out += ["  " + ",".join(map(str, data[i:i + 40])) + "," for i in range(0, len(data), 40)]
+        out += ["};", f"static const Font FONT_{name} = {{FONT_{name}_GLYPHS, FONT_{name}_DATA, {len(glyphs)}, {cap}}};", ""]
+        print(f"{name}: {len(glyphs)} Zeichen, {len(data) + 12 * len(glyphs)} Bytes", "fehlt: " + "".join(missing) if missing else "")
+    (ROOT / "station/fonts/fonts.h").write_text("\n".join(out), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

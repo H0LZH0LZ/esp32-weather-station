@@ -2,8 +2,29 @@
 
 Wetterstation für das LILYGO T-Display-S3, Fork von sfrechette/weather-micro-station.
 
-**Stand:** Code der Vorlage unverändert, der Umbau hat noch nicht begonnen. Standard-Branch ist `master`, nicht `main`; das gilt auch für den automatischen Bau. Der vollständige Auftrag steht in
-[`STARTAUFTRAG.md`](STARTAUFTRAG.md). Vor der Arbeit lesen und diesen Stand nach jedem Schritt aktualisieren.
+**Stand:** Schritt 1 und 2 aus [`STARTAUFTRAG.md`](STARTAUFTRAG.md) fertig: Vorlage baut unverändert, neue Anzeige
+„Jetzt“ und „24 Stunden“ läuft mit gekennzeichneten Beispieldaten auf PC und baut als Firmware. **Noch nicht am Board
+getestet.** Als Nächstes Schritt 3 (Open-Meteo mit Tests); dafür muss `api.open-meteo.com` freigegeben sein.
+Den Auftrag vor der Arbeit lesen und diesen Stand nach jedem Schritt aktualisieren. Standard-Branch ist `master`,
+nicht `main`; das gilt auch für den automatischen Bau.
+
+## Aufbau
+- `station/` – neue Firmware (Umgebung `t-display-s3`, Standard). `canvas`, `icons`, `format`, `views`, `sample` und
+  `weather.h` kennen weder Arduino noch Display; nur `main.cpp`, `button.*`, `board.h` und `lgfx_config.h` tun das.
+- `src/`, `include/` – unveränderte Vorlage (Umgebung `lilygo-t-display-s3`, braucht `include/secrets.h`). Bleibt, bis die
+  neue Firmware echte Daten holt, dann löschen.
+- `bash tests/run.sh` – Tests am PC, finden auch überlappende und hinausragende Texte.
+- `python3 tools/make_preview.py` – Bilder und GIF in `docs/img/`. `python3 tools/make_fonts.py` – Schriften neu erzeugen.
+
+## Entscheidungen
+- **LovyanGFX statt TFT_eSPI:** Gezeichnet wird mit eigenem Code in einen RGB565-Bildspeicher, die Bibliothek schiebt nur
+  das fertige Bild aufs Display. LovyanGFX ist mit diesem Board bewährt und braucht keine Pin-Einstellungen über Build-Flags.
+- **Schrift Barlow Semi Condensed (SIL OFL):** Die Vorlage bettet Agency FB ein, eine kommerzielle Schrift. Nicht übernehmen.
+- **Symbole selbst gezeichnet** (`icons.cpp`): Für die Symbole der Vorlage ist keine Herkunft angegeben. Nicht übernehmen.
+- Intern immer °C, km/h, hPa, mm, UTC; umgerechnet wird erst beim Anzeigen.
+- Windpfeil zeigt, wohin der Wind weht. Luftdruck gilt unter 1 hPa Änderung in 3 Stunden als gleichbleibend.
+- Open-Meteo (geprüft im README ihres Repositorys): ohne Schlüssel, nichtkommerziell, Daten CC BY 4.0 mit Link auf die
+  Quelle, unter 10 000 Abfragen am Tag, CORS erlaubt (Abfragen aus der Demo also möglich).
 
 ## Gemeinsamer Standard (gilt für alle meine ESP-Projekte)
 
