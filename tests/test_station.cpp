@@ -9,7 +9,9 @@
 #include "../station/icons.h"
 #include "../station/moon.h"
 #include "../station/openmeteo.h"
+#include "../station/rle.h"
 #include "../station/sample.h"
+#include "../station/settings.h"
 #include "../station/utf8.h"
 #include "../station/views.h"
 
@@ -22,6 +24,19 @@ static void same(const char* got, const char* want) { check(!strcmp(got, want), 
 
 static uint16_t px[Canvas::W * Canvas::H];
 
+static void checkBoxes(const TextLog& log, const std::string& where) {
+  for (int i = 0; i < log.n; i++) {
+    const auto& a = log.box[i];
+    if (!a.w) continue;
+    check(a.x >= 5 && a.x + a.w <= Canvas::W - 5 && a.top >= 3 && a.top + a.h <= Canvas::H - 4, where + " Text " + std::to_string(i) + " ragt hinaus");
+    for (int k = 0; k < i; k++) {
+      const auto& b = log.box[k];
+      check(!b.w || a.x >= b.x + b.w || b.x >= a.x + a.w || a.top >= b.top + b.h || b.top >= a.top + a.h,
+            where + " Text " + std::to_string(k) + " und " + std::to_string(i) + " überlappen");
+    }
+  }
+}
+
 static void layout(const Weather& w, const Options& o, int64_t now, const std::string& what, int only = -1) {
   for (int v = 0; v < int(View::Count); v++) {
     if (only >= 0 && v != only) continue;
@@ -29,17 +44,9 @@ static void layout(const Weather& w, const Options& o, int64_t now, const std::s
     Canvas c(px);
     c.log = &log;
     render(c, View(v), w, o, now, 1234);
-    const std::string where = what + ", Ansicht " + std::to_string(v) + ", Text ";
-    check(log.n > 0 && log.n < 64, where + "Anzahl");
-    for (int i = 0; i < log.n; i++) {
-      const auto& a = log.box[i];
-      check(a.x >= 5 && a.x + a.w <= Canvas::W - 5 && a.top >= 3 && a.top + a.h <= Canvas::H - 4, where + std::to_string(i) + " ragt hinaus");
-      for (int k = 0; k < i; k++) {
-        const auto& b = log.box[k];
-        check(a.x >= b.x + b.w || b.x >= a.x + a.w || a.top >= b.top + b.h || b.top >= a.top + a.h,
-              where + std::to_string(k) + " und " + std::to_string(i) + " überlappen");
-      }
-    }
+    const std::string where = what + ", Ansicht " + std::to_string(v);
+    check(log.n > 0 && log.n < 64, where + " Anzahl");
+    checkBoxes(log, where);
   }
 }
 
@@ -125,6 +132,94 @@ static void testMoon() {
   same(moonText(45, Lang::De), "Zunehmende Sichel");
   same(moonText(180, Lang::En), "Full moon");
   same(moonText(300, Lang::De), "Abnehmende Sichel");
+}
+
+static void testSettings() {
+  Settings s;
+  for (const ParamInfo& p : PARAMS) check(p.min <= p.def && p.def <= p.max && strlen(p.key) <= 15, std::string("Grenzen von ") + p.key);
+  s.set(P_BRIGHT, 999);
+  check(s[P_BRIGHT] == 100, "obere Grenze");
+  s.set(P_BRIGHT, -5);
+  check(s[P_BRIGHT] == 5, "untere Grenze");
+  // Nachtabsenkung über Mitternacht und innerhalb eines Tages
+  check(s.nightAt(22) && s.nightAt(0) && s.nightAt(5) && !s.nightAt(6) && !s.nightAt(21), "22 bis 6 Uhr");
+  s.set(P_NIGHT_FROM, 1);
+  check(s.nightAt(1) && s.nightAt(5) && !s.nightAt(0) && !s.nightAt(6), "1 bis 6 Uhr");
+  s.set(P_NIGHT_FROM, 6);
+  check(!s.nightAt(6) && !s.nightAt(0), "gleiche Stunde: nie");
+  s.set(P_NIGHT_FROM, 22);
+  s.set(P_NIGHT, 0);
+  check(!s.nightAt(23), "abgeschaltet");
+  // Ansichten
+  check(s.nextView(3) == 0, "nach der letzten wieder die erste");
+  s.set(P_VIEWS, 0b1001);
+  check(s.nextView(0) == 3 && s.nextView(3) == 0 && s.nextView(1) == 3, "abgewählte überspringen");
+  s.set(P_VIEWS, 0b0100);
+  check(s.nextView(2) == 2, "nur eine Ansicht");
+  s.set(P_VIEWS, 0);
+  check(s[P_VIEWS] > 0, "nie ganz ohne Ansicht");
+  // Hell/dunkel nach Sonnenstand
+  Weather w;
+  s.set(P_THEME, 2);
+  check(!s.options(w, 0).light, "ohne Daten dunkel");
+  sampleWeather(w, Scene::Sun, false);
+  check(s.options(w, SAMPLE_NOW).light && !s.options(w, SAMPLE_NOW + 8 * 3600).light, "Tag hell, Nacht dunkel");
+  w.day[0].sunrise = w.day[0].sunset = 0;
+  check(s.options(w, SAMPLE_NOW).light, "ohne Sonnenzeiten zählt der letzte Zustand");
+
+  Places p;
+  check(!p.add("", 1, 1) && !p.add("x", 91, 0) && !p.add("x", 0, NAN) && p.count == 0, "ungültige Orte");
+  for (int i = 0; i < Places::MAX; i++) check(p.add(("Ort " + std::to_string(i)).c_str(), i, i), "Ort speichern");
+  check(p.current == 7 && !p.add("zu viel", 50, 50) && p.count == 8, "Liste voll");
+  check(p.add("doppelt", 3, 3) && p.current == 3 && p.count == 8, "vorhandener Ort wird nur ausgewählt");
+  check(p.remove(1) && p.current == 2 && p.list[2].lat == 3, "Löschen davor verschiebt die Auswahl");
+  p.current = 6;
+  check(p.remove(6) && p.current == 5 && !p.remove(6) && !p.remove(-1), "letzten löschen");
+  p.next();
+  check(p.current == 0, "weiter nach dem letzten");
+  while (p.count) p.remove(0);
+  check(p.current == 0, "leere Liste");
+  p.next();
+  check(p.add("ääääääääääääääääääääääääääääää", 1, 1) && strlen(p.list[0].name) == 46, "langer Name endet nicht mitten im Zeichen");
+
+  // Live-Bild: packen und wieder auspacken
+  static uint8_t packed[Canvas::W * Canvas::H * 3];
+  for (int kind = 0; kind < 3; kind++) {
+    if (kind < 2) { sampleWeather(w, Scene::Rain, false); Canvas c(px); render(c, View(kind), w, Options(), SAMPLE_NOW, 500); }
+    else for (int i = 0; i < Canvas::W * Canvas::H; i++) px[i] = uint16_t(i * 31);
+    const size_t n = rleEncode(px, Canvas::W * Canvas::H, packed);
+    size_t at = 0;
+    bool same = n % 3 == 0 && n <= sizeof packed;
+    for (size_t i = 0; same && i < n; i += 3)
+      for (int k = 0; k < packed[i]; k++) same = at < size_t(Canvas::W * Canvas::H) && px[at++] == (packed[i + 1] | packed[i + 2] << 8);
+    check(same && at == size_t(Canvas::W * Canvas::H), "Live-Bild " + std::to_string(kind));
+  }
+}
+
+static void testInfo(const Options& o) {
+  for (int i = 0; i < 32; i++) {
+    NetInfo n;
+    n.known = i & 1;
+    n.online = i & 2;
+    n.ap = i & 4;
+    strcpy(n.host, "weather-station");
+    strcpy(n.apName, "Weather-Station");
+    strcpy(n.ip, "192.168.178.142");
+    strcpy(n.ssid, i & 8 ? "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW" : "Heimnetz");
+    if (i & 16) strcpy(n.apPass, i & 8 ? "WmWmWmWmWmWmWmWmWmWmWmWmWmWmWmWmWmWmWmWmWmWmWmWmWmWmWmWmWmWmWmW" : "geheim123");
+    TextLog log;
+    Canvas c(px);
+    c.log = &log;
+    renderInfo(c, o, n);
+    checkBoxes(log, "WLAN-Info " + std::to_string(i));
+  }
+  for (const char* detail : {"", "Daily API request limit exceeded. Please try again tomorrow. Und noch viel mehr Text dahinter"}) {
+    TextLog log;
+    Canvas c(px);
+    c.log = &log;
+    renderMessage(c, o, "Kein Wetter, neuer Versuch folgt", detail);
+    checkBoxes(log, "Meldung");
+  }
 }
 
 // Mit Dateiname: echte Antwort auswerten und ausgeben (tests/live.sh)
@@ -222,6 +317,8 @@ int main(int argc, char** argv) {
   std::ifstream in("tests/data/openmeteo-nachgebaut.json");
   testOpenMeteo(std::string((std::istreambuf_iterator<char>(in)), {}), de);
   testMoon();
+  testSettings();
+  for (const Options& o : {de, en}) testInfo(o);
   // Mond: jede Phase und jeder Ort des Textes passt ins Layout
   sampleWeather(w, Scene::Sun, false);
   for (const Options& o : {de, en})

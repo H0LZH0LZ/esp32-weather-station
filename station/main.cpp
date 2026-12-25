@@ -1,103 +1,138 @@
-// Wetterstation für das LILYGO T-Display-S3. Mit station/secrets.h echtes Wetter von
-// Open-Meteo, ohne diese Datei Beispielwetter.
+// Wetterstation für das LILYGO T-Display-S3 mit Vorhersage von Open-Meteo.
 //
-//   views.*   Ansichten           icons.*   Wettersymbole      canvas.*  Zeichenfläche
-//   feed.*    Abruf im Hintergrund openmeteo.* Auswertung    moon.*    Mondphase
-//   format.*  Texte, Einheiten    sample.*  Beispielwetter     weather.h Wetterdaten
+//   Anzeige, ohne Hardware:  views icons canvas format moon openmeteo settings.h weather.h
+//   Gerät:                   feed (Abruf)  net (WLAN)  web (Einstellungsseite)  state (Speicher)  log  button
 //
-// BOOT kurz: nächste Ansicht
-// KEY  kurz: nächstes Beispielwetter (mit echten Daten später: nächster Ort) · lang: Helligkeit
+// Tasks: Anzeige und Tasten in loop() auf Kern 1; WLAN mit Webserver und der Abruf auf Kern 0.
+//
+// BOOT kurz: nächste Ansicht             · lang: WLAN-Info anzeigen, Setup-WLAN öffnen
+// KEY  kurz: nächster gespeicherter Ort  · lang: Helligkeit
 #include <Arduino.h>
 #include "button.h"
 #include "config.h"
 #include "feed.h"
 #include "lgfx_config.h"
-#include "sample.h"
+#include "log.h"
+#include "net.h"
+#include "state.h"
 #include "views.h"
-#if __has_include("secrets.h")
-#include "secrets.h"
-static constexpr bool LIVE = true;
-#else
-static constexpr bool LIVE = false;
-#endif
+#include "web.h"
 
 static LGFX      lcd;
 static Button    bootButton(board::BTN_BOOT);
 static Button    keyButton(board::BTN_KEY);
 static uint16_t* frame = nullptr;
-static Weather   weather;
-static Options   options;
-static int       view = 0, scene = 0, brightness = 0;
-static uint32_t  sceneSince = 0;
+static int       view = 0;
+static uint32_t  viewSince = 0, infoUntil = 0, wakeUntil = 0;   // 0 = nicht aktiv
+static bool      dimmed = false;
 
-static bool night() { return scene >= int(Scene::Count); }
+static bool active(uint32_t until, uint32_t now) { return until && int32_t(until - now) > 0; }
 
-static void showScene(int s) {            // erst alle bei Tag, dann alle bei Nacht
-  scene = s % (2 * int(Scene::Count));
-  sceneSince = millis();
-  sampleWeather(weather, Scene(scene % int(Scene::Count)), night());
+static void nextBrightness(int current) {
+  int next = BRIGHTNESS[0];
+  for (int b : BRIGHTNESS) if (b < current) { next = b; break; }
+  state::set(P_BRIGHT, next);
+}
+
+static void buttons(uint32_t now, const state::Data& d) {
+  ButtonEvent boot = bootButton.poll(now), key = keyButton.poll(now);
+  if (dimmed && !active(wakeUntil, now) && (boot != ButtonEvent::None || key != ButtonEvent::None)) {
+    wakeUntil = (now + WAKE_MS) | 1;      // nachts weckt der erste Druck nur das Display
+    return;
+  }
+  if (boot != ButtonEvent::None || key != ButtonEvent::None) wakeUntil = (now + WAKE_MS) | 1;
+  switch (web::takePress()) {
+    case web::Press::Boot: boot = ButtonEvent::Short; break;
+    case web::Press::Key:  key = ButtonEvent::Short; break;
+    default: break;
+  }
+  if (boot == ButtonEvent::Short) {
+    if (active(infoUntil, now)) infoUntil = 0;   // erst die Info schließen
+    else { view = d.set.nextView(view); viewSince = now; }
+  } else if (boot != ButtonEvent::None) {
+    net::requestAp();
+    infoUntil = (now + INFO_MS) | 1;
+  }
+  if (key == ButtonEvent::Short) state::nextPlace();
+  else if (key != ButtonEvent::None) nextBrightness(d.set[P_BRIGHT]);
+}
+
+static void draw(Canvas& c, const state::Data& d, uint32_t now) {
+  static Weather weather;
+  const NetInfo info = net::info();
+  const int64_t utc = time(nullptr);
+  char error[96] = "";
+  feed::State s = feed::State::Waiting;
+  if (d.places.count) s = feed::get(d.places.list[d.places.current], weather, error, sizeof error);
+  else weather = Weather();
+  const Options o = d.set.options(weather, utc);
+  const bool de = o.lang == Lang::De;
+
+  // Helligkeit; ohne Wetter ist die Ortszeit unbekannt, dann bleibt es hell
+  dimmed = weather.updated && d.set.nightAt(int((utc + weather.utcOffset) / 3600 % 24));
+  const int percent = dimmed && !active(wakeUntil, now) ? min(d.set[P_NIGHT_BRIGHT], d.set[P_BRIGHT]) : d.set[P_BRIGHT];
+  static int shown = -1;
+  if (percent != shown) lcd.setBrightness(255 * (shown = percent) / 100);
+
+  const bool wifiHelp = info.ap && !info.online;           // Ersteinrichtung oder kein Netz erreichbar
+  if (active(infoUntil, now) || (wifiHelp && !weather.updated)) {
+    renderInfo(c, o, info);
+  } else if (weather.updated) {
+    if (!d.set.hasView(view) || (d.set[P_AUTO] && now - viewSince >= d.set[P_AUTO] * 1000u)) {
+      view = d.set.nextView(view);
+      viewSince = now;
+    }
+    render(c, View(view), weather, o, utc, now);
+  } else if (!info.online) {
+    renderMessage(c, o, de ? "Verbinde mit WLAN …" : "Connecting to Wi-Fi …", "");
+  } else if (!d.places.count) {
+    char url[64];
+    snprintf(url, sizeof url, "http://%s.local   %s", info.host, info.ip);
+    renderMessage(c, o, de ? "Jetzt im Browser einen Ort wählen" : "Now choose a place in the browser", url);
+  } else if (s == feed::State::Error) {
+    renderMessage(c, o, de ? "Kein Wetter, neuer Versuch folgt" : "No weather, will retry", error);
+  } else {
+    renderMessage(c, o, s == feed::State::Clock ? (de ? "Hole Uhrzeit …" : "Getting time …") : (de ? "Lade Wetter …" : "Loading weather …"), "");
+  }
 }
 
 void setup() {
   Serial.begin(115200);
   pinMode(board::LCD_POWER, OUTPUT);      // Display-Versorgung einschalten
   digitalWrite(board::LCD_POWER, HIGH);
+  logbuf::begin();
+  state::begin();
   lcd.init();
-  lcd.setRotation(1);
   lcd.fillScreen(TFT_BLACK);
-  lcd.setBrightness(BRIGHTNESS[brightness]);
 
-  // 106 KB im internen RAM, das ist deutlich schneller als PSRAM
+  // 106 KB im internen RAM, deutlich schneller als PSRAM. Vor dem WLAN reservieren
   frame = static_cast<uint16_t*>(heap_caps_malloc(Canvas::W * Canvas::H * 2, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
-  if (!frame) Serial.println("FEHLER: kein Speicher fuer das Bild");
+  if (!frame) frame = static_cast<uint16_t*>(heap_caps_malloc(Canvas::W * Canvas::H * 2, MALLOC_CAP_SPIRAM));
   bootButton.begin();
   keyButton.begin();
-#ifdef WIFI_SSID
-  feed::begin(WIFI_SSID, WIFI_PASSWORD, PLACE_NAME, PLACE_LAT, PLACE_LON);
-#else
-  showScene(0);
-#endif
-  Serial.println("Wetterstation " FIRMWARE_VERSION);
-}
-
-static void drawStatus(Canvas& c) {
-  char detail[96];
-  const bool de = options.lang == Lang::De;
-  const char* title = "";
-  switch (feed::state(detail, sizeof detail)) {
-    case feed::State::Wifi:  title = de ? "Verbinde mit WLAN …" : "Connecting to Wi-Fi …"; break;
-    case feed::State::Clock: title = de ? "Hole Uhrzeit …" : "Getting time …"; break;
-    case feed::State::Error: title = de ? "Kein Wetter, neuer Versuch folgt" : "No weather, will retry"; break;
-    default:                 title = de ? "Lade Wetter …" : "Loading weather …"; break;
-  }
-  renderMessage(c, options, title, detail);
+  logbuf::add("Wetterstation " FIRMWARE_VERSION);
+  web::begin();
+  feed::begin();
 }
 
 void loop() {
   const uint32_t now = millis();
-  if (bootButton.poll(now) == ButtonEvent::Short) view = (view + 1) % int(View::Count);
-  switch (keyButton.poll(now)) {
-    case ButtonEvent::Short: if (!LIVE) showScene(scene + 1); break;
-    case ButtonEvent::Long:
-      brightness = (brightness + 1) % int(sizeof BRIGHTNESS / sizeof *BRIGHTNESS);
-      lcd.setBrightness(BRIGHTNESS[brightness]);
-      break;
-    default: break;
-  }
+  const state::Data d = state::get();
+  buttons(now, d);
 
   static uint32_t lastFrame = 0, frames = 0, since = 0;
   if (!frame || now - lastFrame < FRAME_MS) { delay(1); return; }
   lastFrame = now;
+  static int flip = -1;
+  if (flip != d.set[P_FLIP]) lcd.setRotation((flip = d.set[P_FLIP]) ? 3 : 1);
   Canvas canvas(frame);
-  if (LIVE) feed::take(weather);
-  const int64_t utc = LIVE ? int64_t(time(nullptr)) : sampleTime(night()) + (now - sceneSince) / 1000;
-  if (weather.updated) render(canvas, View(view), weather, options, utc, now);
-  else drawStatus(canvas);
+  draw(canvas, d, now);
   lcd.pushImage(0, 0, Canvas::W, Canvas::H, reinterpret_cast<const lgfx::rgb565_t*>(frame));
+  web::offerFrame(frame);
 
   frames++;
   if (now - since >= 5000) {
-    Serial.printf("%.1f Bilder/s, %u Bytes frei\n", frames * 1000.0f / (now - since), unsigned(ESP.getFreeHeap()));
+    web::setFps(frames * 1000.0f / (now - since));
     frames = 0;
     since  = now;
   }

@@ -341,3 +341,39 @@ void render(Canvas& c, View v, const Weather& w, const Options& o, int64_t nowUt
       break;
   }
 }
+
+void renderInfo(Canvas& c, const Options& o, const NetInfo& n) {
+  static constexpr int VALUE = 100;
+  const Theme& t = theme(o.light);
+  c.clear(t.bg);
+  int y = 21;
+  const auto title = [&](const char* s) { c.text(MARGIN, y, FONT_TEXT, s, t.text); y += 20; };
+  const auto line = [&](const char* label, const char* value) {
+    c.text(MARGIN, y, FONT_SMALL, label, t.muted);
+    c.textFit(VALUE, y, FONT_SMALL, value, t.text, RIGHT - VALUE);
+    y += 17;
+  };
+  char a[48];
+  if (n.ap) {
+    title(n.known ? tr(o, "Setup-WLAN offen", "Setup Wi-Fi open") : tr(o, "WLAN einrichten", "Set up Wi-Fi"));
+    line(tr(o, "1. WLAN", "1. Wi-Fi"), n.apName);
+    if (*n.apPass) {                                         // muss vollständig lesbar sein, notfalls in zwei Zeilen
+      char first[34] = "";
+      strncpy(first, n.apPass, 33);
+      line(tr(o, "Passwort", "Password"), first);
+      if (strlen(n.apPass) > 33) line("", n.apPass + 33);
+    }
+    line(tr(o, "2. Browser", "2. Browser"), "http://192.168.4.1");
+    y += 8;
+  }
+  if (n.online) {
+    title(tr(o, "Heimnetz", "Home network"));
+    line(tr(o, "WLAN", "Wi-Fi"), n.ssid);
+    snprintf(a, sizeof a, "http://%s.local", n.host);
+    line("Browser", a);
+    if (y < 165) line("", n.ip);                             // bei sehr langem Passwort kein Platz mehr
+  } else if (n.known) {
+    c.text(MARGIN, y, FONT_SMALL, tr(o, "Kein gespeichertes WLAN in Reichweite", "No saved Wi-Fi in range"), t.muted);
+  }
+  if (y < 158) c.text(MARGIN, 163, FONT_SMALL, tr(o, "Wetterdaten: Open-Meteo.com, CC BY 4.0", "Weather data: Open-Meteo.com, CC BY 4.0"), t.muted);
+}

@@ -12,5 +12,13 @@ void render(Canvas& c, View v, const Weather& w, const Options& o, int64_t nowUt
 // Hinweis, solange es noch keine Wetterdaten gibt
 void renderMessage(Canvas& c, const Options& o, const char* title, const char* detail);
 
+// WLAN-Zustand für die Info-Ansicht (Taste BOOT lang, Ersteinrichtung)
+struct NetInfo {
+  bool known = false;                // mindestens ein Netz gespeichert
+  bool online = false, ap = false;
+  char ssid[33] = "", ip[16] = "", host[32] = "", apName[33] = "", apPass[64] = "";
+};
+void renderInfo(Canvas& c, const Options& o, const NetInfo& n);
+
 // Ab diesem Alter steht das Alter der Werte in der Kopfzeile
 static constexpr int STALE_MINUTES = 40;

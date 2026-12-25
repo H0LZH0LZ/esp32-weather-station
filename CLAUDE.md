@@ -2,23 +2,25 @@
 
 Wetterstation für das LILYGO T-Display-S3, Fork von sfrechette/weather-micro-station.
 
-**Stand:** Schritt 1 bis 3 aus [`STARTAUFTRAG.md`](STARTAUFTRAG.md) gebaut: vier Ansichten (Jetzt, 24 Stunden, Tage, Sonne
-und Mond), Abruf von Open-Meteo im Hintergrund. **Noch nicht am Board getestet und noch nicht mit einer echten Antwort
-geprüft:** In der Cloud-Umgebung meldete Open-Meteo „Daily API request limit exceeded“ (geteilte Adresse). Deshalb
-`bash tests/live.sh` nachholen, sobald es antwortet. Als Nächstes Schritt 4 (WLAN-Einrichtung, Ortssuche, Weboberfläche);
-dabei entfällt `station/secrets.h`.
+**Stand:** Schritt 1 bis 4 aus [`STARTAUFTRAG.md`](STARTAUFTRAG.md) gebaut: vier Ansichten, Abruf von Open-Meteo,
+WLAN-Einrichtung, Ortssuche und Weboberfläche. **Noch nicht am Board getestet und noch nicht mit einer echten Vorhersage
+geprüft** (Open-Meteo lehnte Abfragen aus der Cloud-Umgebung mit „Daily API request limit exceeded“ ab): `bash tests/live.sh`
+nachholen, sobald es antwortet. Als Nächstes Schritt 5: Projektseite, Demo ausbauen (Beispielwetter durchschalten, echte
+Werte), READMEs, automatischer Bau. Die Einstellungsseite verlinkt die Projektseite schon.
 Den Auftrag vor der Arbeit lesen und diesen Stand nach jedem Schritt aktualisieren. Standard-Branch ist `master`,
 nicht `main`; das gilt auch für den automatischen Bau.
 
 ## Aufbau
 - `station/` – neue Firmware (Umgebung `t-display-s3`, Standard). `canvas`, `icons`, `format`, `views`, `moon`,
-  `openmeteo`, `sample` und `weather.h` kennen weder Arduino noch Display; nur `main.cpp`, `feed.*`, `button.*`, `board.h` und `lgfx_config.h` tun das.
-- `station/secrets.h` (nach Vorlage `secrets_template.h`, nicht im Repository) – WLAN und Ort als Übergangslösung. Ohne
-  die Datei zeigt die Firmware Beispielwetter.
+  `openmeteo`, `sample`, `settings.h`, `rle.h` und `weather.h` kennen weder Arduino noch Display; nur `main.cpp`, `feed.*`, `net.*`, `web.*`, `state.*`, `log.*`, `button.*`, `board.h` und `lgfx_config.h` tun das.
+- `web/index.html` (Einstellungsseite), `web/mock-api.js` (simuliertes Gerät), `emu/emu.cpp` (Anzeige als WebAssembly).
+  Danach immer `bash tools/build_web.sh`: erzeugt `station/webpage.h` und `docs/demo/`. Schnittstelle: `station/web.h`.
+- Neue Einstellung: Zeile in `PARAMS` (`station/settings.h`), Bedienelement mit gleichem Schlüssel in `web/index.html`.
 - `src/`, `include/` – unveränderte Vorlage (Umgebung `lilygo-t-display-s3`, braucht `include/secrets.h`). Löschen, sobald
   die neue Firmware am Board bestätigt ist.
 - `bash tests/run.sh` – Tests am PC, finden auch überlappende und hinausragende Texte.
   `bash tests/live.sh` prüft die Auswertung mit einer echten Antwort. `tests/data/` enthält eine nachgebaute.
+- `node tests/test_web.js [Bilderordner]` – Einstellungsseite in Chromium: Handy/Desktop, hell/dunkel, beide Sprachen.
 - `python3 tools/make_preview.py` – Bilder und GIF in `docs/img/`. `python3 tools/make_fonts.py` – Schriften neu erzeugen.
 
 ## Entscheidungen
@@ -29,6 +31,11 @@ nicht `main`; das gilt auch für den automatischen Bau.
 - Intern immer °C, km/h, hPa, mm, UTC; umgerechnet wird erst beim Anzeigen.
 - **Ruhiges Raster:** „Jetzt“ hat vier gleich breite Kacheln, daneben eine kleine Tabelle; „24 Stunden“ beschriftet nur
   Höchst- und Tiefstwert, Symbole alle vier Stunden. Weitere Ansichten im gleichen Raster, Kästen nur für Wichtiges.
+- **Tasks:** Anzeige und Tasten auf Kern 1, WLAN mit Webserver und Abruf je ein Task auf Kern 0. Gemeinsame Daten nur als
+  Kopie über `state::`, `feed::get`, `net::info`. `net::` sonst nur aus dem Netzwerk-Task aufrufen.
+- Alle gespeicherten Orte werden geladen (höchstens 8 × 96 Abfragen am Tag), ein Ortswechsel wirkt dadurch sofort.
+- Die Ortssuche läuft im Browser, nicht auf dem Gerät. Im Setup-WLAN fehlt dem Handy meist das Internet: erst WLAN, dann Ort.
+- Änderungen über die Schnittstelle nur von der eigenen Seite (Prüfung des `Origin`-Kopfs). Kein Passwortschutz im Heimnetz.
 - Windpfeil zeigt, wohin der Wind weht. Luftdruck gilt unter 1 hPa Änderung in 3 Stunden als gleichbleibend.
 - Open-Meteo (geprüft in Dokumentation und Nutzungsbedingungen): ohne Schlüssel, nichtkommerziell, Daten CC BY 4.0 mit Link auf die
   Quelle, unter 10 000 Abfragen am Tag, CORS erlaubt (Abfragen aus der Demo also möglich).

@@ -1,11 +1,14 @@
-// Holt das Wetter im Hintergrund (eigener Task auf Kern 0), damit die Anzeige flüssig bleibt.
+// Holt das Wetter für alle gespeicherten Orte im Hintergrund (eigener Task auf Kern 0),
+// damit die Anzeige flüssig bleibt und ein Ortswechsel sofort wirkt.
 #pragma once
-#include "weather.h"
+#include <stddef.h>
+#include "settings.h"
 
 namespace feed {
-enum class State : uint8_t { Wifi, Clock, Loading, Ready, Error };
+enum class State : uint8_t { Waiting, Clock, Loading, Ready, Error };
 
-void  begin(const char* ssid, const char* password, const char* place, float latitude, float longitude);
-bool  take(Weather& out);                  // true: neue Daten übernommen
-State state(char* detail, size_t size);    // detail: Fehlermeldung oder WLAN-Name
+void  begin();
+// Wetter des Orts (updated == 0: noch keins) und Zustand des letzten Abrufs. error darf nullptr sein
+State get(const Place& place, Weather& out, char* error, size_t size);
+void  refresh();                           // alle Orte sofort neu laden
 }

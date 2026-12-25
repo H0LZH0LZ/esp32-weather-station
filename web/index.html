@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<!--
+  Einstellungsseite der Wetterstation. Quelle für station/webpage.h (liefert das Gerät aus) und für die
+  Demo docs/demo/ (dieselbe Seite plus web/mock-api.js); beides baut tools/gen_pages.py.
+  Gerüst und Gestaltung aus esp32-DigitalRain-Matrix (MIT). Schnittstelle des Geräts: siehe station/web.h
+-->
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<title>Wetterstation</title>
+<link rel="icon" href="data:,">
+<script>/* Hell/Dunkel: gewählt oder nach Systemeinstellung */
+function thm(t){var d=document.documentElement;t==="light"||t==="dark"?d.setAttribute("data-theme",t):d.removeAttribute("data-theme")}
+try{thm(localStorage.getItem("weather-station.theme"));if(localStorage.getItem("weather-station.navoff")==="1")document.documentElement.classList.add("navoff")}catch(e){}</script>
+<style>
+@font-face{font-family:'Raleway';src:url(font.woff2) format('woff2');font-weight:100 900;font-display:swap}
+:root{color-scheme:light dark;--rad:4px;--bg:#f2f2f5;--card:#fff;--card2:#f2f2f5;--fg:#000;--mute:#38383d;--line:#e3e3e8;--hov:#e9e9ee;
+ --acc:#1f6fd1;--accfg:#fff;--ok:#1e7e34;--warn:#c2410c;--err:#c62828;
+ --sans:'Raleway',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark;--bg:#000;--card:#1c1c1e;--card2:#000;--fg:#fff;--mute:#d0d0d6;--line:#2c2c2e;--hov:#2c2c2e;--acc:#5aa9ff;--accfg:#000;--ok:#30d158;--warn:#ff9f0a;--err:#ff6b6b}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#000;--card:#1c1c1e;--card2:#000;--fg:#fff;--mute:#d0d0d6;--line:#2c2c2e;--hov:#2c2c2e;--acc:#5aa9ff;--accfg:#000;--ok:#30d158;--warn:#ff9f0a;--err:#ff6b6b}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--card)}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:300 16px/1.45 var(--sans);letter-spacing:.01em;
+ font-variant-numeric:lining-nums;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;
+ padding:0 env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+input,button,select{font-family:inherit;letter-spacing:inherit;color:inherit}
+b,strong{font-weight:600}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+h1{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:12px;height:64px;margin:0;padding:env(safe-area-inset-top,0) 16px 0 10px;
+ background:var(--card);border-bottom:1px solid var(--line);font-size:17px;font-weight:600}
+h1 .tag{font-size:12px;font-weight:600;padding:2px 7px;border-radius:var(--rad);background:var(--acc);color:var(--accfg)}
+h1 .tag:empty{display:none}
+main{max-width:680px;margin:0 auto;padding:8px 16px 16px}
+h2{font-size:18px;font-weight:700;margin:24px 0 8px;scroll-margin-top:72px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:2px 16px 16px}
+label,.lbl{display:block;margin:14px 0 6px;font-size:14px;color:var(--mute)}
+input[type=text],input[type=password],input[type=number]{width:100%;min-height:44px;padding:10px 12px;font-size:17px;font-weight:400;
+ border:1px solid var(--line);border-bottom-color:var(--mute);border-radius:var(--rad);background:var(--card2)}
+input:focus{outline:2px solid var(--acc);outline-offset:-1px}
+input[type=range]{width:100%;height:28px;margin:0;accent-color:var(--acc)}
+input[type=checkbox]{accent-color:var(--acc);width:20px;height:20px;margin:0;flex:none}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}.row>div{flex:1;min-width:130px}
+button{display:block;width:100%;min-height:44px;margin-top:16px;padding:10px 16px;font-size:16px;font-weight:600;
+ border:1px solid transparent;border-radius:var(--rad);background:var(--acc);color:var(--accfg);cursor:pointer}
+button:hover{filter:brightness(1.08)}
+button.sec{background:var(--card2);color:var(--fg);border-color:var(--line)}button.sec:hover{background:var(--hov);filter:none}
+.btns{display:flex;gap:8px;flex-wrap:wrap}.btns button{flex:1;min-width:120px;width:auto}
+.seg{display:flex;border:1px solid var(--line);border-radius:var(--rad);overflow:hidden;background:var(--card2)}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;margin:0;padding:4px 6px;font-size:15px;color:var(--fg);cursor:pointer}
+.seg label+input+label{border-left:1px solid var(--line)}.seg input:checked+label{background:var(--acc);color:var(--accfg);font-weight:600}
+.seg label{flex-direction:column}.seg label small{display:block;margin:2px 0 0;font-size:13px;font-weight:400;color:inherit;opacity:.8}
+.seg input:focus-visible+label{outline:2px solid var(--acc);outline-offset:-2px}
+.rng{display:flex;align-items:center;gap:12px}.rng input{flex:1;min-width:0}
+.val{flex:none;min-width:2.6em;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px}.chk label{margin:0;font-size:16px;color:var(--fg)}
+small,.hint{display:block;margin-top:8px;font-size:14px;line-height:1.4;color:var(--mute)}
+.inl{display:flex;gap:8px}.inl input{flex:1;min-width:0}.inl button{width:auto;margin:0;flex:none}
+/* WLAN-Listen: gespeicherte Netze und Netzsuche */
+.list{list-style:none;margin:8px 0 0;padding:0;border:1px solid var(--line);border-radius:var(--rad);background:var(--card2)}.list:empty{display:none}
+.list li{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:4px 12px;border-bottom:1px solid var(--line)}.list li:last-child{border-bottom:0}
+.list li>span:first-child{min-width:0;overflow-wrap:anywhere}.list li.cur>span:first-child{font-weight:600}
+.list li button{width:auto;margin:0;min-height:44px;padding:0 12px;flex:none}.list li.msg{color:var(--mute)}.list .act{display:flex;gap:6px;flex:none;margin-left:auto}#places li{flex-wrap:wrap}#places li:not(.msg)>span:first-child{flex:1 1 110px}
+.list li.tap{cursor:pointer}.list li.tap:hover,.list li.tap:focus{background:var(--hov);outline:none}
+.list .bars{flex:none;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+small.first{margin:0 0 4px}
+/* Zugangsdaten: gespeicherte nie anzeigen, nur den Zustand */
+.key .st{font-weight:600}.key .st.on{color:var(--ok)}
+.key .inl button{min-width:96px}
+/* Status: Zeile mit Beschreibung links, Wert rechts */
+.srow{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.srow:last-child{border-bottom:0}
+.srow .k{flex:1;min-width:0}.srow .k small{margin-top:2px;font-size:13px}
+.srow .v{flex:none;max-width:64%;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;word-break:break-word}
+.v.ok{color:var(--ok)}.v.warn{color:var(--warn)}.v.err{color:var(--err)}
+#msg{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:30;max-width:calc(100% - 32px);margin:0;padding:8px 14px;
+ transform:translateX(-50%);background:var(--card);border:1px solid var(--line);border-radius:var(--rad);box-shadow:0 2px 10px rgba(0,0,0,.18);
+ font-size:15px;color:var(--ok);pointer-events:none;transition:opacity .3s}
+#msg.err{color:var(--err)}#msg.gone{opacity:0}#msg:empty{display:none}
+footer{text-align:center;font-size:12px;color:var(--mute);opacity:.7;padding:8px 16px 24px}
+#prog{position:fixed;top:0;left:0;right:0;z-index:50;height:3px;background:var(--acc);transform:scaleX(0);transform-origin:left;pointer-events:none}
+/* Menü: schmal als Schublade, ab 1100 px fest links */
+#menuBtn{width:44px;min-height:44px;height:44px;margin:0;padding:0;border:0;background:transparent;color:var(--fg);font-size:22px;font-weight:400;flex:none}
+#menuBtn:hover{background:var(--hov);filter:none}#menuBtn .x{display:none}
+#nav{position:fixed;top:0;bottom:0;left:0;z-index:34;width:min(78vw,280px);padding:76px 12px 24px;background:var(--card);
+ border-right:1px solid var(--line);overflow-y:auto;overscroll-behavior:contain;transform:translateX(-105%);visibility:hidden;transition:transform .25s,visibility .25s}
+html.navopen #nav{transform:none;visibility:visible}html.navopen #menuBtn .m{display:none}html.navopen #menuBtn .x{display:inline}
+#shade{position:fixed;inset:0;z-index:33;background:rgba(0,0,0,.35);opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+html.navopen #shade{opacity:1;visibility:visible}
+#nav label{margin:0 0 12px;font-size:13px}
+#nav select{display:block;width:100%;min-height:44px;margin-top:4px;padding:0 10px;font:inherit;font-size:16px;color:var(--fg);
+ background:var(--card2);border:1px solid var(--line);border-radius:var(--rad)}
+#nav h3{margin:18px 0 6px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+#nav a{display:flex;align-items:center;min-height:44px;padding:6px 10px;border-radius:var(--rad);color:var(--fg);text-decoration:none}
+#nav a:hover{background:var(--hov)}#nav a.cur{background:var(--hov);font-weight:600}
+@media(min-width:1100px){#nav{top:64px;width:280px;padding-top:16px;z-index:20;transform:none;visibility:visible}
+ .navoff #nav{transform:translateX(-105%);visibility:hidden}#shade{display:none}
+ main{margin-left:calc(280px + max(0px,(100vw - 960px) / 2))}footer{margin-left:280px}main,footer{transition:margin-left .25s}
+ .navoff main{margin-left:auto}.navoff footer{margin-left:0}}
+/* Abschnitte auf- und zuklappen */
+h2.coll{position:relative;display:flex;align-items:center;min-height:52px;margin:12px 0 4px;padding-right:44px;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+h2.coll::before{content:'';position:absolute;right:0;top:50%;transform:translateY(-50%);width:32px;height:32px;border:1px solid var(--line);border-radius:var(--rad);background:var(--card)}
+h2.coll:hover::before{background:var(--hov)}
+h2.coll::after{content:'';position:absolute;top:calc(50% - 10px);right:6px;width:20px;height:20px;background:var(--acc);transition:transform .2s;
+ -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E") center/contain no-repeat;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E") center/contain no-repeat}
+h2.coll[aria-expanded=true]::after{transform:rotate(180deg)}
+h2.coll[aria-expanded=false]+*{display:none}
+/* Live-Bild des Displays */
+.pcb{width:fit-content;max-width:100%;margin:12px auto 0;padding:8px;background:#0c0c0e;border-radius:10px;box-shadow:inset 0 0 0 1px #2a2a2e}
+#lcd{display:block;width:480px;max-width:100%;height:auto;aspect-ratio:320/170;image-rendering:pixelated;background:#000;border-radius:2px}
+.cap{text-align:center}.pbtn{max-width:496px;margin:0 auto}.pbtn button{margin-top:10px}
+.val{min-width:3.6em}
+main select{width:100%;min-height:44px;padding:0 10px;font:inherit;font-size:17px;font-weight:400;color:var(--fg);background:var(--card2);border:1px solid var(--line);border-bottom-color:var(--mute);border-radius:var(--rad)}
+.list li.tap>span:first-child small{margin:0;font-size:13px}
+.log{max-height:320px;overflow:auto;margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--rad);background:var(--card2);font:13px/1.5 var(--mono);letter-spacing:0;overflow-wrap:anywhere}
+.log div{display:flex;gap:10px}.log time{flex:none;color:var(--mute)}
+button.del{background:var(--card2);color:var(--err);border-color:var(--err)}button.del:hover{background:var(--hov);filter:none}
+.demo{margin:12px 0 0;padding:10px 12px;border-left:3px solid var(--acc);border-radius:var(--rad);background:var(--card);font-size:14px}
+</style></head><body>
+<div id="prog"></div>
+<h1><button type="button" id="menuBtn" aria-controls="nav" aria-expanded="false" aria-label="Menü / Menu"><span class="m">☰</span><span class="x">✕</span></button><span data-i="title">Wetterstation</span><span class="tag" id="mode"></span></h1>
+<nav id="nav" aria-hidden="true" aria-label="Menü / Menu">
+<label>Sprache / Language<select id="langSel"><option value="de">Deutsch</option><option value="en">English</option></select></label>
+<label><span data-i="appear">Darstellung</span><select id="themeSel"><option value="auto">Automatisch</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></label>
+<h3 data-i="secs">Abschnitte</h3>
+<a href="#s_place" data-i="place">Orte</a><a href="#s_view" data-i="view">Ansichten</a><a href="#s_unit" data-i="unit">Einheiten</a><a href="#s_disp" data-i="disp">Display</a><a href="#s_wifi" data-i="wifi">WLAN</a><a href="#s_status">Status</a><a href="#s_log" data-i="log">Protokoll</a><a href="#s_reset" data-i="reset">Zurücksetzen</a>
+<h3 data-i="help">Hilfe</h3>
+<a id="proj" href="https://h0lzh0lz.github.io/esp32-weather-station/" target="_blank" rel="noopener" data-i="proj">Projektseite ↗</a>
+</nav>
+<div id="shade"></div>
+<main>
+<!--DEMO-->
+<div class="pcb"><canvas id="lcd" width="320" height="170" role="img" aria-label="Live-Bild / Live view"></canvas></div>
+<small class="cap" id="cap"></small>
+<div class="btns pbtn"><button type="button" class="sec" data-k="boot" data-i="bBoot">BOOT: nächste Ansicht</button><button type="button" class="sec" data-k="key" data-i="bKey">KEY: nächster Ort</button></div>
+
+<h2 id="s_place" data-i="place">Orte</h2>
+<section class="card">
+<label data-i="places">Gespeicherte Orte</label>
+<ul class="list" id="places"></ul>
+<form id="f_place" autocomplete="off">
+<label for="q" data-i="q">Ort suchen</label>
+<div class="inl"><input type="text" id="q" maxlength="60" autocorrect="off" spellcheck="false" required><button type="submit" class="sec" id="qBtn" data-i="search">Suchen</button></div>
+<small data-i="h_q">Name oder Postleitzahl, danach den Treffer antippen. Bis zu 8 Orte. Die Suche läuft in diesem Browser und braucht Internet.</small>
+</form>
+<ul class="list" id="hits"></ul>
+</section>
+
+<h2 id="s_view" data-i="view">Ansichten</h2>
+<section class="card">
+<div id="views">
+<div class="chk"><input type="checkbox" id="vw0"><label for="vw0" data-i="vw0">Jetzt</label></div>
+<div class="chk"><input type="checkbox" id="vw1"><label for="vw1" data-i="vw1">24 Stunden</label></div>
+<div class="chk"><input type="checkbox" id="vw2"><label for="vw2" data-i="vw2">7 Tage</label></div>
+<div class="chk"><input type="checkbox" id="vw3"><label for="vw3" data-i="vw3">Sonne und Mond</label></div>
+</div>
+<label for="auto" data-i="auto">Automatisch wechseln</label>
+<div class="rng"><input type="range" id="auto"><span class="val" id="v_auto"></span></div>
+</section>
+
+<h2 id="s_unit" data-i="unit">Einheiten</h2>
+<section class="card">
+<span class="lbl" data-i="fahr">Temperatur</span>
+<div class="seg" data-s="fahr"><input type="radio" name="fahr" id="fahr0" value="0"><label for="fahr0">°C</label><input type="radio" name="fahr" id="fahr1" value="1"><label for="fahr1">°F</label></div>
+<span class="lbl" data-i="wind">Wind</span>
+<div class="seg" data-s="wind"><input type="radio" name="wind" id="wind0" value="0"><label for="wind0">km/h</label><input type="radio" name="wind" id="wind1" value="1"><label for="wind1">m/s</label><input type="radio" name="wind" id="wind2" value="2"><label for="wind2">mph</label></div>
+<span class="lbl" data-i="h12">Uhrzeit</span>
+<div class="seg" data-s="h12"><input type="radio" name="h12" id="h120" value="0"><label for="h120" data-i="hh0">24 Stunden</label><input type="radio" name="h12" id="h121" value="1"><label for="h121" data-i="hh1">12 Stunden</label></div>
+</section>
+
+<h2 id="s_disp" data-i="disp">Display</h2>
+<section class="card">
+<span class="lbl" data-i="theme">Farben</span>
+<div class="seg" data-s="theme"><input type="radio" name="theme" id="theme0" value="0"><label for="theme0" data-i="th0">Dunkel</label><input type="radio" name="theme" id="theme1" value="1"><label for="theme1" data-i="th1">Hell</label><input type="radio" name="theme" id="theme2" value="2"><label for="theme2" data-i="th2">Nach Sonnenstand</label></div>
+<label for="bright" data-i="bright">Helligkeit</label>
+<div class="rng"><input type="range" id="bright"><span class="val" id="v_bright"></span></div>
+<small data-i="h_bright">Am Board: KEY lang drücken.</small>
+<div class="chk"><input type="checkbox" id="night"><label for="night" data-i="night">Nachts dunkler</label></div>
+<div id="nightbox">
+<div class="row"><div><label for="nfrom" data-i="nfrom">Von</label><select id="nfrom" class="hour"></select></div><div><label for="nto" data-i="nto">Bis</label><select id="nto" class="hour"></select></div></div>
+<label for="nbright" data-i="nbright">Helligkeit nachts</label>
+<div class="rng"><input type="range" id="nbright"><span class="val" id="v_nbright"></span></div>
+<small data-i="h_nbright">Ein Tastendruck macht das Display für 15 Sekunden hell.</small>
+</div>
+<div class="chk"><input type="checkbox" id="flip"><label for="flip" data-i="flip">Bild um 180° drehen</label></div>
+</section>
+
+<h2 id="s_wifi" data-i="wifi">WLAN</h2>
+<section class="card">
+<small data-i="h_wifi">Trage hier dein WLAN ein, dann erreichst du diese Seite im Heimnetz unter http://weather-station.local.</small>
+<label data-i="nets">Gespeicherte Netze</label>
+<ul class="list" id="nets"></ul>
+<button type="button" class="sec" id="scanBtn"></button>
+<ul class="list" id="scanList"></ul>
+<form id="f_net" autocomplete="off">
+<label for="ssid" data-i="ssid">Netzwerkname (SSID)</label>
+<input type="text" id="ssid" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+<label for="npw" data-i="npw">Passwort</label>
+<input id="npw" type="password" maxlength="63" autocapitalize="none" autocorrect="off" spellcheck="false">
+<small data-i="h_npw">Für offene Netze leer lassen. Bis zu 8 Netze, das Board nimmt das stärkste.</small>
+<button type="submit" data-i="netsave">Netz speichern und verbinden</button>
+</form>
+<form id="f_ap" autocomplete="off">
+<label for="appw"><span data-i="appw">Passwort des Setup-WLANs</span> – <b id="apst"></b></label>
+<div class="inl"><input type="password" id="appw" autocomplete="new-password" maxlength="63"><button type="submit" class="sec" data-i="save">Speichern</button></div>
+<small data-i="h_appw">8–63 Zeichen, leer speichern = offen. Gilt ab dem nächsten Öffnen. Vergessen? BOOT lang drücken, das Display zeigt es an.</small>
+</form>
+</section>
+
+<h2 id="s_status">Status</h2>
+<section class="card"><div id="status"><div class="srow"><div class="k" data-i="loading">Wird geladen …</div></div></div>
+<button type="button" class="sec" id="refBtn" data-i="refresh">Wetter jetzt laden</button></section>
+
+<h2 id="s_log" data-i="log">Protokoll</h2>
+<section class="card"><div class="log" id="log" tabindex="0"></div></section>
+
+<h2 id="s_reset" data-i="reset">Zurücksetzen</h2>
+<section class="card">
+<button type="button" class="sec" id="defBtn" data-i="defs">Einstellungen auf Standard</button>
+<small data-i="h_defs">Orte, WLAN und Sprache bleiben gespeichert.</small>
+<button type="button" class="del" id="wipeBtn" data-i="wipe">Alles löschen und neu starten</button>
+<small data-i="h_wipe">Auch Orte und WLAN-Zugangsdaten. Danach öffnet das Gerät wieder das Setup-WLAN „Weather-Station“.</small>
+</section>
+<div id="msg" role="status"></div>
+</main>
+<footer><a href="https://open-meteo.com/" target="_blank" rel="noopener" data-i="credit">Wetterdaten von Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)<br>© Christian Holz</footer>
+<script>/*MOCK*/</script>
+<script>
+// Texte: Deutsch steht im HTML, Englisch kommt aus EN (Schlüssel = data-i).
+const EN={title:'Weather Station',appear:'Appearance',secs:'Sections',help:'Help',proj:'Project page ↗',bBoot:'BOOT: next view',bKey:'KEY: next place',
+place:'Places',places:'Saved places',q:'Find a place',search:'Search',h_q:'Name or postcode, then tap the match. Up to 8 places. The search runs in this browser and needs internet access.',
+view:'Views',vw0:'Now',vw1:'24 hours',vw2:'7 days',vw3:'Sun and moon',auto:'Switch automatically',
+unit:'Units',fahr:'Temperature',wind:'Wind',h12:'Time',hh0:'24 hours',hh1:'12 hours',
+disp:'Display',theme:'Colours',th0:'Dark',th1:'Light',th2:'Follow the sun',bright:'Brightness',h_bright:'On the board: long-press KEY.',night:'Dim at night',nfrom:'From',nto:'To',nbright:'Brightness at night',h_nbright:'Pressing a button brightens the display for 15 seconds.',flip:'Rotate image by 180°',
+wifi:'Wi-Fi',h_wifi:'Enter your Wi-Fi here to reach this page in your home network at http://weather-station.local.',
+nets:'Saved networks',ssid:'Network name (SSID)',npw:'Password',h_npw:'Leave empty for open networks. Up to 8 networks, the board picks the strongest.',netsave:'Save network and connect',
+appw:'Password of the setup Wi-Fi',save:'Save',h_appw:'8–63 characters, save empty = open. Applies the next time it opens. Forgotten? Long-press BOOT, the display shows it.',
+loading:'Loading …',refresh:'Load weather now',log:'Log',reset:'Reset',defs:'Settings to defaults',h_defs:'Places, Wi-Fi and language stay saved.',wipe:'Erase everything and restart',h_wipe:'Including places and Wi-Fi credentials. The device then opens the setup Wi-Fi “Weather-Station” again.',
+credit:'Weather data by Open-Meteo.com',demo:'<b>Demo:</b> this is the page your board serves. Device and weather are simulated. Only the place search asks Open-Meteo.'};
+const $=id=>document.getElementById(id),doc=document.documentElement;
+let lang='de';
+const T=(de,en)=>lang==='en'?en:de;
+const langSel=$('langSel'),themeSel=$('themeSel'),nav=$('nav'),menuBtn=$('menuBtn');
+let cfg=null,st=null;
+// ---- Menü ----
+const wide=matchMedia('(min-width:1100px)'),isWide=()=>wide.matches;
+function navState(){const o=isWide()?!doc.classList.contains('navoff'):doc.classList.contains('navopen');menuBtn.setAttribute('aria-expanded',o);nav.setAttribute('aria-hidden',!o)}
+function closeNav(back){doc.classList.remove('navopen');navState();if(back)menuBtn.focus()}
+menuBtn.addEventListener('click',()=>{if(isWide()){const off=doc.classList.toggle('navoff');try{localStorage.setItem('weather-station.navoff',off?'1':'0')}catch(e){}navState()}
+ else if(doc.classList.contains('navopen'))closeNav(false);else{doc.classList.add('navopen');navState();setTimeout(()=>langSel.focus(),50)}});
+$('shade').addEventListener('click',()=>closeNav(true));
+addEventListener('keydown',e=>{if(e.key==='Escape'&&doc.classList.contains('navopen'))closeNav(true)});
+wide.addEventListener('change',()=>{doc.classList.remove('navopen');navState()});
+// ---- Abschnitte auf-/zuklappen ----
+const hs=[...document.querySelectorAll('main h2')];
+function tog(h,o){h.setAttribute('aria-expanded',o===undefined?h.getAttribute('aria-expanded')!=='true':o);}
+hs.forEach(h=>{if(h.dataset.i){const t=document.createElement('span');t.dataset.i=h.dataset.i;t.innerHTML=h.innerHTML;h.textContent='';h.appendChild(t);h.removeAttribute('data-i')}
+ h.classList.add('coll');h.tabIndex=0;h.setAttribute('role','button');h.setAttribute('aria-expanded','true');
+ h.addEventListener('click',()=>tog(h));h.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tog(h)}})});
+let hold=null;
+nav.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;e.preventDefault();const t=$(a.getAttribute('href').slice(1));
+ tog(t,true);t.scrollIntoView({behavior:'smooth',block:'start'});if(!isWide())closeNav(false);hold=a;mark(a);setTimeout(()=>{hold=null;spy()},800)});
+function mark(a){nav.querySelectorAll('a[href^="#"]').forEach(x=>x.classList.toggle('cur',x===a))}
+function spy(){const se=document.scrollingElement,m=se.scrollHeight-se.clientHeight;$('prog').style.transform='scaleX('+(m>0?Math.min(1,se.scrollTop/m):0)+')';
+ if(hold)return;const as=[...nav.querySelectorAll('a[href^="#"]')];let cur=as[0];as.forEach(a=>{if($(a.getAttribute('href').slice(1)).getBoundingClientRect().top<=140)cur=a});
+ if(se.scrollTop>=m-2)cur=as[as.length-1];mark(cur)}
+addEventListener('scroll',spy,{passive:true});addEventListener('resize',spy);navState();
+// ---- Meldung unten ----
+let msgT=null;
+function note(ok,t){const m=$('msg');m.classList.toggle('err',!ok);m.textContent=t;m.classList.remove('gone');clearTimeout(msgT);
+ msgT=setTimeout(()=>{m.classList.add('gone');msgT=setTimeout(()=>{m.textContent=''},300)},ok?2000:5000)}
+// ---- Sprache: ?lang= in der Adresse, sonst zuletzt gewählt, sonst Browser ----
+const forced=new URLSearchParams(location.search).get('lang');
+try{const l=localStorage.getItem('weather-station.lang');if(l==='de'||l==='en')lang=l;else if(!/^de/i.test(navigator.language||'de'))lang='en'}catch(e){}
+if(forced==='de'||forced==='en')lang=forced;
+function setLang(l,keep){lang=l==='en'?'en':'de';doc.lang=lang;if(!keep)try{localStorage.setItem('weather-station.lang',lang)}catch(e){}
+ document.querySelectorAll('[data-i]').forEach(e=>{if(e._de===undefined)e._de=e.innerHTML;e.innerHTML=lang==='en'&&EN[e.dataset.i]!==undefined?EN[e.dataset.i]:e._de});
+ document.title=T('Wetterstation','Weather Station');
+ $('proj').href='https://h0lzh0lz.github.io/esp32-weather-station/'+(lang==='en'?'?lang=en':'');
+ langSel.value=lang;const o=themeSel.options;o[0].text=T('Automatisch','Automatic');o[1].text=T('Hell','Light');o[2].text=T('Dunkel','Dark');
+ if(cfg)show(cfg);if(st)status(st);scanText();cap()}
+langSel.addEventListener('change',()=>{setLang(langSel.value);send({lang:lang==='en'?1:0},true);loadLog()});
+function thmSel(){let t='auto';try{t=localStorage.getItem('weather-station.theme')||'auto'}catch(e){}themeSel.value=t==='light'||t==='dark'?t:'auto'}
+themeSel.addEventListener('change',()=>{thm(themeSel.value);try{localStorage.setItem('weather-station.theme',themeSel.value)}catch(e){}});
+thmSel();
+addEventListener('storage',e=>{if(e.key==='weather-station.theme'){thm(e.newValue);thmSel()}});
+// ---- Live-Bild: Läufe aus Länge und RGB565-Farbe, siehe station/rle.h ----
+const ctx=$('lcd').getContext('2d'),img=ctx.createImageData(320,170),px=new Uint32Array(img.data.buffer);
+let live=false;
+function cap(){$('cap').textContent=live?T('Live-Bild des Displays','Live view of the display'):T('Kein Bild vom Gerät','No image from the device')}
+function paint(b){let n=0;for(let i=0;i+2<b.length;i+=3){const c=b[i+1]|b[i+2]<<8,r=c>>11,g=c>>5&63,l=c&31;
+  const v=(255<<24|(l<<3|l>>2)<<16|(g<<2|g>>4)<<8|(r<<3|r>>2))>>>0;px.fill(v,n,n+=b[i])}
+ if(n!==px.length)throw 0;ctx.putImageData(img,0,0)}
+let shotT=null;
+async function shot(){clearTimeout(shotT);let ok=false;
+ if(!document.hidden){try{const r=await fetch('/api/screen');if(r.ok){paint(new Uint8Array(await r.arrayBuffer()));ok=true}}catch(e){}
+  if(ok!==live){live=ok;cap()}}
+ clearTimeout(shotT);shotT=setTimeout(shot,document.hidden?2000:ok?(window.DEMO?80:700):3000)}
+document.querySelectorAll('[data-k]').forEach(b=>b.addEventListener('click',async()=>{if(await post('/api/button',{k:b.dataset.k},true)){setTimeout(shot,150);if(b.dataset.k==='key')setTimeout(load,200)}}));
+// ---- Einstellungen: jedes Bedienelement heißt wie sein Schlüssel in station/settings.h ----
+const RANGES=['auto','bright','nbright'],CHECKS=['night','flip'],HOURS=['nfrom','nto'],SEGS=[...document.querySelectorAll('[data-s]')],VIEWS=[0,1,2,3].map(i=>$('vw'+i));
+HOURS.forEach(k=>{for(let h=0;h<24;h++)$(k).add(new Option('',h))});
+// Zeit bis zum Wechsel in sinnvollen Stufen
+const STEPS=[0,5,10,15,20,30,45,60,90,120],near=v=>STEPS.reduce((b,s,i)=>Math.abs(s-v)<Math.abs(STEPS[b]-v)?i:b,0);
+const val=k=>k==='auto'?STEPS[$(k).value]:+$(k).value;
+function label(k){const v=val(k),t=k==='auto'?(v?v+' s':T('aus','off')):v||k!=='nbright'?v+' %':T('aus','off');$('v_'+k).textContent=t;$(k).setAttribute('aria-valuetext',t)}
+function show(c){cfg=c;const p=c.p;
+ RANGES.forEach(k=>{const e=$(k),[v,min,max]=p[k];e.min=k==='auto'?0:min;e.max=k==='auto'?STEPS.length-1:max;if(document.activeElement!==e||!busy)e.value=k==='auto'?near(v):v;label(k)});
+ CHECKS.forEach(k=>$(k).checked=!!p[k][0]);$('nightbox').hidden=!p.night[0];
+ HOURS.forEach(k=>{[...$(k).options].forEach((o,h)=>o.text=p.h12[0]?((h+11)%12+1)+(h<12?' am':' pm'):h+T(' Uhr',':00'));$(k).value=p[k][0]});
+ SEGS.forEach(s=>{const e=$(s.dataset.s+p[s.dataset.s][0]);if(e)e.checked=true});
+ VIEWS.forEach((v,i)=>v.checked=!!(p.views[0]>>i&1));places(c)}
+// Beim Schieben höchstens eine Anfrage gleichzeitig, der letzte Wert gewinnt
+let busy=false,queue=null;
+async function send(d,quiet){
+ if(busy){queue=Object.assign(queue||{},d);return}
+ busy=true;let c=null;
+ try{const r=await fetch('/api/config',{method:'POST',body:new URLSearchParams(d)});if(r.ok)c=await r.json()}catch(e){}
+ busy=false;
+ if(queue){const q=queue;queue=null;return send(q,quiet)}
+ if(c){show(c);if(!quiet)note(true,T('Gespeichert ✓','Saved ✓'))}else note(false,T('Keine Antwort vom Gerät','No answer from the device'))}
+RANGES.forEach(k=>{const e=$(k);e.addEventListener('input',()=>{label(k);send({[k]:val(k)},true)});e.addEventListener('change',()=>send({[k]:val(k)}))});
+CHECKS.forEach(k=>$(k).addEventListener('change',()=>send({[k]:$(k).checked?1:0})));
+HOURS.forEach(k=>$(k).addEventListener('change',()=>send({[k]:$(k).value})));
+SEGS.forEach(s=>s.addEventListener('change',e=>send({[s.dataset.s]:e.target.value})));
+VIEWS.forEach(v=>v.addEventListener('change',()=>{const m=VIEWS.reduce((a,x,i)=>a|(x.checked?1<<i:0),0);
+ if(!m){v.checked=true;note(false,T('Mindestens eine Ansicht','At least one view'));return}send({views:m})}));
+let loadT=null;
+function load(){clearTimeout(loadT);fetch('/api/config').then(r=>r.json()).then(show).catch(()=>{loadT=setTimeout(load,3000)})}
+// ---- Orte ----
+function places(c){const u=$('places');u.replaceChildren();
+ if(!c.places.length)u.append(li(T('Noch keiner gespeichert','None saved yet'),'msg'));
+ c.places.forEach((p,i)=>{const cur=i===c.cur,e=li(p.name+(cur?' · '+T('wird angezeigt','shown'):''),cur?'cur':''),box=document.createElement('span'),mk=(t,f)=>{const b=document.createElement('button');b.type='button';b.className='sec';b.textContent=t;b.setAttribute('aria-label',t+': '+p.name);b.addEventListener('click',f);box.append(b)};
+  box.className='act';if(!cur)mk(T('Anzeigen','Show'),async()=>{if(await post('/api/place/select',{i}))load()});
+  mk(T('Löschen','Delete'),async()=>{if(confirm(T('„'+p.name+'“ löschen?','Delete “'+p.name+'”?'))&&await post('/api/place/delete',{i}))load()});e.append(box);u.append(e)})}
+$('f_place').addEventListener('submit',async e=>{e.preventDefault();const u=$('hits'),q=$('q').value.trim();if(q.length<2){note(false,T('Mindestens 2 Zeichen','At least 2 characters'));return}
+ $('qBtn').disabled=true;u.replaceChildren();
+ try{const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=8&format=json&language='+lang+'&name='+encodeURIComponent(q));if(!r.ok)throw 0;
+  const hits=(await r.json()).results||[];if(!hits.length)u.append(li(T('Nichts gefunden','No match'),'msg'));
+  hits.forEach(h=>{const e=li('','tap'),s=e.firstChild,sm=document.createElement('small');s.textContent=h.name;sm.textContent=[...new Set([h.admin3||h.admin2,h.admin1,h.country])].filter(x=>x&&x!==h.name).join(', ');s.append(sm);
+   e.tabIndex=0;e.setAttribute('role','button');const pick=async()=>{if(await post('/api/place',{name:h.name,lat:h.latitude.toFixed(4),lon:h.longitude.toFixed(4)})){u.replaceChildren();$('q').value='';load()}};
+   e.addEventListener('click',pick);e.addEventListener('keydown',k=>{if(k.key==='Enter'||k.key===' '){k.preventDefault();pick()}});u.append(e)})}
+ catch(x){note(false,st&&!st.online?T('Kein Internet: zuerst das WLAN einrichten, dann im Heimnetz den Ort suchen','No internet: set up the Wi-Fi first, then search from your home network'):T('Suche nicht möglich, hat dieses Gerät Internet?','Search failed, is this device online?'))}
+ $('qBtn').disabled=false});
+// ---- WLAN ----
+const MSG={ok:['Gespeichert ✓','Saved ✓'],invalid:['Name 1–32 Zeichen, Passwort leer oder 8–63 Zeichen','Name 1–32 characters, password empty or 8–63 characters'],
+ full:['Liste voll (8 Netze), bitte erst eins löschen','List full (8 networks), please delete one first'],notfound:['Nicht gefunden','Not found'],
+ fullplaces:['Liste voll (8 Orte), bitte erst einen löschen','List full (8 places), please delete one first']};
+async function post(u,d,quiet){let r=null;try{r=(await (await fetch(u,{method:'POST',body:new URLSearchParams(d)})).json()).r}catch(e){}
+ if(!r)note(false,T('Keine Antwort vom Gerät','No answer from the device'));else if(!quiet||r!=='ok')note(r==='ok',T(...MSG[r]));if(r==='ok')loadStatus();return r==='ok'}
+function li(t,cls){const e=document.createElement('li');if(cls)e.className=cls;const a=document.createElement('span');a.textContent=t;e.append(a);return e}
+function nets(s){const u=$('nets');u.replaceChildren();if(!s.nets.length)u.append(li(T('Noch keins gespeichert','None saved yet'),'msg'));
+ s.nets.forEach(n=>{const cur=s.online&&n===s.ssid,e=li(n+(cur?' · '+T('verbunden','connected'):''),cur?'cur':''),b=document.createElement('button');b.type='button';b.className='sec';b.textContent=T('Löschen','Delete');
+  b.addEventListener('click',()=>{if(confirm(T('„'+n+'“ löschen?','Delete “'+n+'”?')))post('/api/wifi/delete',{ssid:n})});e.append(b);u.append(e)})}
+let scanBusy=false;
+function scanText(){$('scanBtn').textContent=scanBusy?T('Suche läuft …','Searching …'):T('Netze in Reichweite suchen','Search networks in range');$('scanBtn').disabled=scanBusy}
+const bars=r=>r>-67?T('gut','good'):r>-80?T('mittel','fair'):T('schwach','weak');
+$('scanBtn').addEventListener('click',async()=>{scanBusy=true;scanText();const u=$('scanList');
+ try{let r=await (await fetch('/api/scan')).json();
+  for(let i=0;i<15&&r.running;i++){await new Promise(f=>setTimeout(f,1200));try{r=await (await fetch('/api/scan?poll')).json()}catch(e){}}
+  u.replaceChildren();const ns=(r.networks||[]).sort((x,y)=>y.rssi-x.rssi);
+  ns.forEach(n=>{const e=li(n.ssid+(n.open?' '+T('(offen)','(open)'):''),'tap'),s=document.createElement('span');e.tabIndex=0;s.className='bars';s.textContent=String(n.rssi).replace('-','−')+' dBm · '+bars(n.rssi);e.append(s);
+   const pick=()=>{$('ssid').value=n.ssid;$('npw').value='';$('npw').focus()};e.addEventListener('click',pick);e.addEventListener('keydown',k=>{if(k.key==='Enter')pick()});u.append(e)});
+  if(!ns.length)u.append(li(T('Keine Netze gefunden','No networks found'),'msg'))}catch(e){note(false,T('Keine Antwort vom Gerät','No answer from the device'))}
+ scanBusy=false;scanText()});
+const badPw=p=>p&&(p.length<8||p.length>63);
+$('f_net').addEventListener('submit',async e=>{e.preventDefault();const ssid=$('ssid').value.trim(),pw=$('npw').value;
+ if(badPw(pw)){note(false,T(...MSG.invalid));return}if(await post('/api/wifi',{ssid,pw})){$('ssid').value='';$('npw').value=''}});
+$('f_ap').addEventListener('submit',async e=>{e.preventDefault();const pw=$('appw').value;
+ if(badPw(pw)){note(false,T('Passwort: leer oder 8–63 Zeichen','Password: empty or 8–63 characters'));return}if(await post('/api/appass',{pw}))$('appw').value=''});
+// ---- Status, Protokoll, Zurücksetzen ----
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function dur(s){const d=Math.floor(s/86400),h=Math.floor(s/3600)%24,m=Math.floor(s/60)%60;return(d?d+T(' T. ',' d '):'')+h+T(' Std. ',' h ')+m+T(' Min.',' min')}
+function status(s){st=s;nets(s);const R=[],row=(k,v,c)=>R.push('<div class="srow"><div class="k">'+k+'</div><div class="v'+(c?' '+c:'')+'">'+v+'</div></div>');
+ const age=s.age<0?'':s.age<1?T('gerade geladen','just loaded'):s.age<120?T('vor '+s.age+' min',s.age+' min ago'):T('vor '+Math.floor(s.age/60)+' Std.',Math.floor(s.age/60)+' h ago');
+ const W={waiting:T('wartet','waiting'),clock:T('holt Uhrzeit','getting time'),loading:T('wird geladen','loading')};
+ row(T('Wetter','Weather'),s.weather==='ready'?age:s.weather==='error'?esc(s.error)+(age?'<br>'+T('letzte Werte ','last values ')+age:''):W[s.weather],s.weather==='ready'?'ok':s.weather==='error'?'err':'');
+ row(T('Heimnetz','Home network'),s.online?esc(s.ssid)+' ('+String(s.rssi).replace('-','−')+' dBm, '+bars(s.rssi)+')':T('nicht verbunden','not connected'),s.online?'ok':s.nets.length?'warn':'');
+ if(s.online)row(T('Adresse','Address'),'weather-station.local<br>'+esc(s.ip));
+ row(T('Setup-WLAN „Weather-Station“','Setup Wi-Fi “Weather-Station”'),s.ap?T('an','on')+', 192.168.4.1':T('aus','off'));
+ row(T('Bildrate','Frame rate'),Math.round(s.fps)+' fps');row(T('Freier Speicher','Free memory'),s.heap+' KB');row(T('Laufzeit','Uptime'),dur(s.up));row('Firmware',esc(s.v));
+ $('status').innerHTML=R.join('');$('apst').textContent=s.appass?T('gesetzt','set'):T('offen','open');$('mode').textContent=s.ap&&!s.online?T('Setup-WLAN','Setup Wi-Fi'):''}
+let stT=null;
+function loadStatus(){clearTimeout(stT);fetch('/api/status').then(r=>r.json()).then(status).then(loadLog).catch(()=>{}).finally(()=>{clearTimeout(stT);stT=setTimeout(loadStatus,document.hidden?20000:5000)})}
+async function loadLog(){try{const l=(await (await fetch('/api/log')).json()).log,b=$('log'),end=b.scrollTop+b.clientHeight>=b.scrollHeight-20;
+ b.replaceChildren(...l.map(([t,up,text])=>{const d=document.createElement('div'),z=document.createElement('time'),s=document.createElement('span');
+  z.textContent=t?new Date(t*1000).toLocaleTimeString(lang,{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}):'+'+up+' s';s.textContent=text;d.append(z,s);return d}));if(end)b.scrollTop=b.scrollHeight}catch(e){}}
+$('refBtn').addEventListener('click',()=>post('/api/refresh',{}));
+$('defBtn').addEventListener('click',async()=>{if(!confirm(T('Einstellungen auf Standard zurücksetzen?','Reset settings to defaults?')))return;
+ try{const r=await fetch('/api/defaults',{method:'POST'});if(!r.ok)throw 0;show(await r.json());note(true,T('Zurückgesetzt ✓','Reset ✓'))}catch(e){note(false,T('Keine Antwort vom Gerät','No answer from the device'))}});
+$('wipeBtn').addEventListener('click',()=>{if(confirm(T('Wirklich alles löschen, auch Orte und WLAN?','Really erase everything, including places and Wi-Fi?')))post('/api/reset',{})});
+setLang(lang,true);if(window.DEMO)send({lang:lang==="en"?1:0},true);else load();loadStatus();shot();spy();
+</script></body></html>
