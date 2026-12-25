@@ -1,17 +1,25 @@
-// Wetterstation für das LILYGO T-Display-S3. Zwischenstand: neue Anzeige mit Beispieldaten,
-// noch ohne WLAN.
+// Wetterstation für das LILYGO T-Display-S3. Mit station/secrets.h echtes Wetter von
+// Open-Meteo, ohne diese Datei Beispielwetter.
 //
 //   views.*   Ansichten           icons.*   Wettersymbole      canvas.*  Zeichenfläche
+//   feed.*    Abruf im Hintergrund openmeteo.* Auswertung    moon.*    Mondphase
 //   format.*  Texte, Einheiten    sample.*  Beispielwetter     weather.h Wetterdaten
 //
 // BOOT kurz: nächste Ansicht
-// KEY  kurz: nächstes Beispielwetter (später: nächster Ort) · lang: Helligkeit
+// KEY  kurz: nächstes Beispielwetter (mit echten Daten später: nächster Ort) · lang: Helligkeit
 #include <Arduino.h>
 #include "button.h"
 #include "config.h"
+#include "feed.h"
 #include "lgfx_config.h"
 #include "sample.h"
 #include "views.h"
+#if __has_include("secrets.h")
+#include "secrets.h"
+static constexpr bool LIVE = true;
+#else
+static constexpr bool LIVE = false;
+#endif
 
 static LGFX      lcd;
 static Button    bootButton(board::BTN_BOOT);
@@ -44,15 +52,32 @@ void setup() {
   if (!frame) Serial.println("FEHLER: kein Speicher fuer das Bild");
   bootButton.begin();
   keyButton.begin();
+#ifdef WIFI_SSID
+  feed::begin(WIFI_SSID, WIFI_PASSWORD, PLACE_NAME, PLACE_LAT, PLACE_LON);
+#else
   showScene(0);
+#endif
   Serial.println("Wetterstation " FIRMWARE_VERSION);
+}
+
+static void drawStatus(Canvas& c) {
+  char detail[96];
+  const bool de = options.lang == Lang::De;
+  const char* title = "";
+  switch (feed::state(detail, sizeof detail)) {
+    case feed::State::Wifi:  title = de ? "Verbinde mit WLAN …" : "Connecting to Wi-Fi …"; break;
+    case feed::State::Clock: title = de ? "Hole Uhrzeit …" : "Getting time …"; break;
+    case feed::State::Error: title = de ? "Kein Wetter, neuer Versuch folgt" : "No weather, will retry"; break;
+    default:                 title = de ? "Lade Wetter …" : "Loading weather …"; break;
+  }
+  renderMessage(c, options, title, detail);
 }
 
 void loop() {
   const uint32_t now = millis();
   if (bootButton.poll(now) == ButtonEvent::Short) view = (view + 1) % int(View::Count);
   switch (keyButton.poll(now)) {
-    case ButtonEvent::Short: showScene(scene + 1); break;
+    case ButtonEvent::Short: if (!LIVE) showScene(scene + 1); break;
     case ButtonEvent::Long:
       brightness = (brightness + 1) % int(sizeof BRIGHTNESS / sizeof *BRIGHTNESS);
       lcd.setBrightness(BRIGHTNESS[brightness]);
@@ -64,7 +89,10 @@ void loop() {
   if (!frame || now - lastFrame < FRAME_MS) { delay(1); return; }
   lastFrame = now;
   Canvas canvas(frame);
-  render(canvas, View(view), weather, options, sampleTime(night()) + (now - sceneSince) / 1000, now);
+  if (LIVE) feed::take(weather);
+  const int64_t utc = LIVE ? int64_t(time(nullptr)) : sampleTime(night()) + (now - sceneSince) / 1000;
+  if (weather.updated) render(canvas, View(view), weather, options, utc, now);
+  else drawStatus(canvas);
   lcd.pushImage(0, 0, Canvas::W, Canvas::H, reinterpret_cast<const lgfx::rgb565_t*>(frame));
 
   frames++;

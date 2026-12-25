@@ -41,10 +41,23 @@ void sampleWeather(Weather& w, Scene s, bool night) {
     x.temp = temp(h);
     x.day  = h >= 6 && h < 21;
     x.code = p.code[i / 3 % 8];
-    x.rain = i ? p.rain[(i - 1) / 3] * SHAPE[i % 3] : 0;
+    x.rain = i ? p.rain[(i - 1) / 3 % 8] * SHAPE[i % 3] : 0;
   }
-  w.todayMax = p.mean + p.swing;
-  w.todayMin = p.mean - p.swing;
+  static const float WARMER[7] = {0, 1.6f, -0.8f, -3.1f, -1.9f, 0.7f, 2.4f};
+  static const uint8_t DRY[7] = {0, 1, 3, 80, 2, 1, 0}, WET[7] = {0, 63, 80, 3, 2, 61, 2};
+  const bool wet = p.chance > 50;
+  w.days = Weather::DAYS;
+  for (int i = 0; i < w.days; i++) {
+    Day& d = w.day[i];
+    d.start = SAMPLE_NOW - (SAMPLE_NOW + w.utcOffset) % 86400 + i * 86400;
+    d.max = p.mean + p.swing + WARMER[i];
+    d.min = p.mean - p.swing + WARMER[(i + 1) % 7] * 0.6f - 1;
+    d.code = i ? (wet ? WET : DRY)[i] : p.code[0];
+    if (p.mean < 0 && d.code >= 61) d.code = d.code == 80 ? 85 : 73;
+    d.rain = d.code < 61 ? 0 : i ? 1.3f * (i % 3 + 1) : 12.6f;
+    d.sunrise = d.start + 5 * 3600 + 14 * 60 - i * 10;
+    d.sunset = d.start + 21 * 3600 + 13 * 60 + i * 25;
+  }
   Current& n = w.now;
   n.temp = w.hour[0].temp;
   n.feels = n.temp + p.feels;

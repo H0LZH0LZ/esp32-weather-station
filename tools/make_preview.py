@@ -13,7 +13,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 W, H = 320, 170
-NOW, HOURS = 0, 1
+NOW, HOURS, DAYS, SKY = range(4)
 SCENES = ["sonne", "wolken", "regen", "schnee", "gewitter", "nebel"]
 
 
@@ -44,8 +44,8 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         exe = str(Path(tmp, "preview"))
         subprocess.run([os.environ.get("CXX", "g++"), "-std=c++17", "-O2", "-o", exe, ROOT / "tools/preview.cpp",
-                        *(ROOT / f"station/{f}.cpp" for f in ("canvas", "format", "icons", "sample", "views"))], check=True)
-        for view, name in ((NOW, "jetzt"), (HOURS, "24-stunden")):
+                        *(ROOT / f"station/{f}.cpp" for f in ("canvas", "format", "icons", "moon", "sample", "views"))], check=True)
+        for view, name in ((NOW, "jetzt"), (HOURS, "24-stunden"), (DAYS, "tage"), (SKY, "sonne-und-mond")):
             sheet(frames(exe, view, 2), 1, 3, 0).save(img / f"{name}.png", optimize=True)
             shots = [f for s in range(6) for f in frames(exe, view, s)]
             shots += frames(exe, view, 0, night=1) + frames(exe, view, 1, night=1)

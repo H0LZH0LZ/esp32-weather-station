@@ -2,18 +2,23 @@
 
 Wetterstation für das LILYGO T-Display-S3, Fork von sfrechette/weather-micro-station.
 
-**Stand:** Schritt 1 und 2 aus [`STARTAUFTRAG.md`](STARTAUFTRAG.md) fertig: Vorlage baut unverändert, neue Anzeige
-„Jetzt“ und „24 Stunden“ läuft mit gekennzeichneten Beispieldaten auf PC und baut als Firmware. **Noch nicht am Board
-getestet.** Als Nächstes Schritt 3 (Open-Meteo mit Tests); dafür muss `api.open-meteo.com` freigegeben sein.
+**Stand:** Schritt 1 bis 3 aus [`STARTAUFTRAG.md`](STARTAUFTRAG.md) gebaut: vier Ansichten (Jetzt, 24 Stunden, Tage, Sonne
+und Mond), Abruf von Open-Meteo im Hintergrund. **Noch nicht am Board getestet und noch nicht mit einer echten Antwort
+geprüft:** In der Cloud-Umgebung meldete Open-Meteo „Daily API request limit exceeded“ (geteilte Adresse). Deshalb
+`bash tests/live.sh` nachholen, sobald es antwortet. Als Nächstes Schritt 4 (WLAN-Einrichtung, Ortssuche, Weboberfläche);
+dabei entfällt `station/secrets.h`.
 Den Auftrag vor der Arbeit lesen und diesen Stand nach jedem Schritt aktualisieren. Standard-Branch ist `master`,
 nicht `main`; das gilt auch für den automatischen Bau.
 
 ## Aufbau
-- `station/` – neue Firmware (Umgebung `t-display-s3`, Standard). `canvas`, `icons`, `format`, `views`, `sample` und
-  `weather.h` kennen weder Arduino noch Display; nur `main.cpp`, `button.*`, `board.h` und `lgfx_config.h` tun das.
-- `src/`, `include/` – unveränderte Vorlage (Umgebung `lilygo-t-display-s3`, braucht `include/secrets.h`). Bleibt, bis die
-  neue Firmware echte Daten holt, dann löschen.
+- `station/` – neue Firmware (Umgebung `t-display-s3`, Standard). `canvas`, `icons`, `format`, `views`, `moon`,
+  `openmeteo`, `sample` und `weather.h` kennen weder Arduino noch Display; nur `main.cpp`, `feed.*`, `button.*`, `board.h` und `lgfx_config.h` tun das.
+- `station/secrets.h` (nach Vorlage `secrets_template.h`, nicht im Repository) – WLAN und Ort als Übergangslösung. Ohne
+  die Datei zeigt die Firmware Beispielwetter.
+- `src/`, `include/` – unveränderte Vorlage (Umgebung `lilygo-t-display-s3`, braucht `include/secrets.h`). Löschen, sobald
+  die neue Firmware am Board bestätigt ist.
 - `bash tests/run.sh` – Tests am PC, finden auch überlappende und hinausragende Texte.
+  `bash tests/live.sh` prüft die Auswertung mit einer echten Antwort. `tests/data/` enthält eine nachgebaute.
 - `python3 tools/make_preview.py` – Bilder und GIF in `docs/img/`. `python3 tools/make_fonts.py` – Schriften neu erzeugen.
 
 ## Entscheidungen
@@ -25,8 +30,13 @@ nicht `main`; das gilt auch für den automatischen Bau.
 - **Ruhiges Raster:** „Jetzt“ hat vier gleich breite Kacheln, daneben eine kleine Tabelle; „24 Stunden“ beschriftet nur
   Höchst- und Tiefstwert, Symbole alle vier Stunden. Weitere Ansichten im gleichen Raster, Kästen nur für Wichtiges.
 - Windpfeil zeigt, wohin der Wind weht. Luftdruck gilt unter 1 hPa Änderung in 3 Stunden als gleichbleibend.
-- Open-Meteo (geprüft im README ihres Repositorys): ohne Schlüssel, nichtkommerziell, Daten CC BY 4.0 mit Link auf die
+- Open-Meteo (geprüft in Dokumentation und Nutzungsbedingungen): ohne Schlüssel, nichtkommerziell, Daten CC BY 4.0 mit Link auf die
   Quelle, unter 10 000 Abfragen am Tag, CORS erlaubt (Abfragen aus der Demo also möglich).
+  Der Link muss überall stehen, wo die Daten erscheinen: Weboberfläche, Projektseite, Demo und READMEs (Schritt 4 und 5).
+- Es werden 49 Stunden geladen, die Ansicht zeigt 24 ab jetzt. So bleibt sie auch bei einer Störung gefüllt.
+- Mondphase wird auf dem Gerät berechnet, sie fehlt in den Wetterdaten. Sichel wie auf der Nordhalbkugel.
+- Sommerzeit: Open-Meteo liefert einen festen Versatz je Antwort. Stunden hinter einer Umstellung sind bis zum
+  nächsten Abruf nach der Umstellung um eine Stunde verschoben beschriftet.
 
 ## Gemeinsamer Standard (gilt für alle meine ESP-Projekte)
 

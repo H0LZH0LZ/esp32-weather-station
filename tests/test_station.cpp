@@ -1,9 +1,14 @@
 // Prüft Texte, Umrechnung und Layout ohne Hardware.
 #include <cstdio>
 #include <cstring>
+#include <ctime>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include "../station/fonts/fonts.h"
 #include "../station/icons.h"
+#include "../station/moon.h"
+#include "../station/openmeteo.h"
 #include "../station/sample.h"
 #include "../station/utf8.h"
 #include "../station/views.h"
@@ -17,8 +22,9 @@ static void same(const char* got, const char* want) { check(!strcmp(got, want), 
 
 static uint16_t px[Canvas::W * Canvas::H];
 
-static void layout(const Weather& w, const Options& o, int64_t now, const std::string& what) {
+static void layout(const Weather& w, const Options& o, int64_t now, const std::string& what, int only = -1) {
   for (int v = 0; v < int(View::Count); v++) {
+    if (only >= 0 && v != only) continue;
     TextLog log;
     Canvas c(px);
     c.log = &log;
@@ -37,7 +43,112 @@ static void layout(const Weather& w, const Options& o, int64_t now, const std::s
   }
 }
 
-int main() {
+static bool parse(const std::string& json, int64_t now, Weather& w, std::string* why = nullptr) {
+  char error[96] = "";
+  const bool ok = openmeteo::parse(json.data(), json.size(), now, w, error, sizeof error);
+  if (why) *why = error;
+  return ok;
+}
+
+static std::string swap(std::string s, const std::string& from, const std::string& to) {
+  const size_t i = s.find(from);
+  check(i != std::string::npos, "Testdaten enthalten " + from);
+  return i == std::string::npos ? s : s.replace(i, from.size(), to);
+}
+
+static void testOpenMeteo(const std::string& json, const Options& o) {
+  const int64_t now = SAMPLE_NOW;
+  Weather w;
+  std::string why;
+  strcpy(w.place, "München");
+  check(parse(json, now, w, &why), "Antwort lesen: " + why);
+  same(w.place, "München");
+  check(w.utcOffset == 7200 && w.updated == now && !w.sample, "Kopfdaten");
+  check(fabsf(w.now.temp - 21.4f) < 0.01f && fabsf(w.now.feels - 20.9f) < 0.01f, "Temperatur");
+  check(w.now.humidity == 48 && w.now.windFrom == 247 && w.now.code == 2 && w.now.day, "aktuelle Werte");
+  check(fabsf(w.now.pressureChange + 1.8f) < 0.05f, "Tendenz über 3 Stunden");
+  check(w.now.rainChance == 12, "Regenwahrscheinlichkeit der laufenden Stunde");
+  check(w.firstHour == now - now % 3600 && w.hours == Weather::HOURS, "Stunden");
+  check(fabsf(w.hour[7].rain - 1.2f) < 0.01f && w.hour[7].code == 80 && w.hour[6].rain == 0, "Regen in der richtigen Stunde");
+  check(w.days == 7 && w.dayAt(now) == 0 && w.dayAt(now + 86400) == 1 && w.dayAt(now + 8 * 86400) == -1, "Tage");
+  check(fabsf(w.day[3].rain - 6.4f) < 0.01f && w.day[4].code == 95 && w.day[0].max == 22, "Tageswerte");
+  char b[16];
+  fmtTime(b, sizeof b, w.day[0].sunrise + w.utcOffset, o); same(b, "05:14");
+  fmtTime(b, sizeof b, w.day[0].sunset + w.utcOffset, o);  same(b, "21:13");
+  // Störung: Die Ansichten bleiben mit immer älteren Daten benutzbar
+  for (int h = 0; h < 24 * 9; h++) layout(w, o, now + h * 3600, "vor " + std::to_string(h) + " Stunden geladen");
+
+  // Fehlende Werte
+  Weather gap;
+  check(parse(swap(json, "\"relative_humidity_2m\": 48", "\"relative_humidity_2m\": null"), now, gap) && gap.now.humidity == -1, "null");
+  check(parse(swap(json, "\"weather_code\": 2,", "\"weather_code\": null,"), now, gap) && gap.now.code == 255, "null als Wettercode");
+  check(parse(swap(json, "\"sunrise\"", "\"x\""), now, gap) && gap.day[0].sunrise == 0, "ohne Sonnenaufgang");
+  layout(gap, o, now, "ohne Sonnenaufgang");
+  check(parse(swap(json, "\"precipitation\"", "\"x\""), now, gap) && isnan(gap.hour[3].rain), "ohne Niederschlag");
+  layout(gap, o, now, "ohne Niederschlag");
+
+  // Unbrauchbare Antworten lassen die alten Daten stehen
+  const Weather before = w;
+  const auto refused = [&](const std::string& s, int64_t t, const char* expected) {
+    std::string reason;
+    check(!parse(s, t, w, &reason), std::string("muss abgelehnt werden: ") + expected);
+    check(reason.find(expected) != std::string::npos, "Grund: " + reason + " statt " + expected);
+    check(w.updated == before.updated && w.now.temp == before.now.temp, "alte Daten erhalten");
+  };
+  refused("{\"error\":true,\"reason\":\"Daily API request limit exceeded. Please try again tomorrow.\"}", now, "Daily API request limit");
+  refused(json.substr(0, json.size() / 2), now, "JSON");
+  refused("", now, "JSON");
+  refused("<html>", now, "JSON");
+  refused("{}", now, "unvollständig");
+  refused(json, now - 40 * 3600, "Uhrzeit");
+  refused(json, now + 400 * 3600, "Uhrzeit");
+
+  char url[720];
+  openmeteo::buildUrl(url, sizeof url, 48.137f, -11.575f);
+  check(strstr(url, "latitude=48.1370&longitude=-11.5750&") && strlen(url) < sizeof url - 20, "Adresse");
+}
+
+static void testMoon() {
+  // Bekannte Zeitpunkte (UTC), Toleranz 1 Grad, das sind rund zwei Stunden
+  struct { int64_t utc; double angle; } known[] = {
+    {947182440, 0},      // 06.01.2000 18:14 Neumond
+    {1711350000, 180},   // 25.03.2024 07:00 Vollmond
+    {1712600460, 0},     // 08.04.2024 18:21 Neumond (Sonnenfinsternis)
+    {1772537880, 180},   // 03.03.2026 11:38 Vollmond (Mondfinsternis)
+    {1786556220, 0},     // 12.08.2026 17:37 Neumond (Sonnenfinsternis)
+  };
+  for (auto& k : known) {
+    const double diff = fabs(remainder(moonAngle(k.utc) - k.angle, 360));
+    check(diff < 1, "Mondphase " + std::to_string(k.utc) + ": " + std::to_string(diff) + " Grad daneben");
+  }
+  same(moonText(359, Lang::De), "Neumond");
+  same(moonText(45, Lang::De), "Zunehmende Sichel");
+  same(moonText(180, Lang::En), "Full moon");
+  same(moonText(300, Lang::De), "Abnehmende Sichel");
+}
+
+// Mit Dateiname: echte Antwort auswerten und ausgeben (tests/live.sh)
+static int show(const char* file) {
+  std::ifstream in(file);
+  const std::string json((std::istreambuf_iterator<char>(in)), {});
+  Weather w;
+  std::string why;
+  if (!parse(json, time(nullptr), w, &why)) { printf("abgelehnt: %s\n", why.c_str()); return 1; }
+  printf("jetzt %.1f°, gefühlt %.1f°, %d %%, %.1f hPa (%+.1f), Wind %.1f km/h aus %d°, Regen %d %%, Code %d\n", w.now.temp, w.now.feels,
+         w.now.humidity, w.now.pressure, w.now.pressureChange, w.now.wind, w.now.windFrom, w.now.rainChance, w.now.code);
+  char a[16], b[16];
+  for (int i = 0; i < w.days; i++) {
+    fmtTime(a, sizeof a, w.day[i].sunrise + w.utcOffset, Options());
+    fmtTime(b, sizeof b, w.day[i].sunset + w.utcOffset, Options());
+    printf("Tag %d: %.1f bis %.1f°, %.1f mm, Code %d, Sonne %s bis %s\n", i, w.day[i].min, w.day[i].max, w.day[i].rain, w.day[i].code, a, b);
+  }
+  layout(w, Options(), w.updated, "echte Daten");
+  printf("%d Stunden, %d Fehler\n", w.hours, failed);
+  return failed || w.hours != Weather::HOURS || w.days != Weather::DAYS;
+}
+
+int main(int argc, char** argv) {
+  if (argc > 1) return show(argv[1]);
   char b[48];
   Options de, en;
   en.lang = Lang::En;
@@ -85,19 +196,20 @@ int main() {
       strcpy(w.place, "Llanfairpwllgwyngyllgogerychwyrndrobwll");
       w.sample = false;
       w.now.code = code;
-      w.now.temp = w.now.feels = w.todayMin = -42;
-      w.todayMax = -31;
+      w.now.temp = w.now.feels = -42;
+      for (Day& d : w.day) { d.min = -42; d.max = -31; d.rain = 138.4f; }
       w.now.wind = 188;
       w.now.humidity = w.now.rainChance = 100;
       w.now.pressure = 1052;
-      layout(w, o, w.updated + 47 * 3600, "Kälte");
-      w.now.temp = w.now.feels = w.todayMax = 48;
+      layout(w, o, w.updated + 40 * 3600, "Kälte");
+      w.now.temp = w.now.feels = 48;
+      for (Day& d : w.day) d.max = 48;
       layout(w, o, w.updated + 600, "Hitze");
       // höchster Regen und tiefste Temperatur an jeder Stelle
-      for (int i = 1; i < w.hours; i++)
-        for (int k = 0; k < w.hours; k++) {
+      for (int i = 1; i < 25; i++)
+        for (int k = 0; k < 25; k++) {
           for (int j = 0; j < w.hours; j++) { w.hour[j].rain = j == i ? 38.4f : 0.2f; w.hour[j].temp = j == k ? -12 : 38 - j * 0.01f; }
-          layout(w, o, w.updated, "Regen " + std::to_string(i) + ", Tiefstwert " + std::to_string(k));
+          layout(w, o, w.updated, "Regen " + std::to_string(i) + ", Tiefstwert " + std::to_string(k), int(View::Hours));
         }
     }
   layout(Weather(), de, 0, "ohne Daten");
@@ -106,6 +218,17 @@ int main() {
   layout(w, de, SAMPLE_NOW, "Lücke");
   w.hours = 7;
   layout(w, de, SAMPLE_NOW, "kurze Vorhersage");
+
+  std::ifstream in("tests/data/openmeteo-nachgebaut.json");
+  testOpenMeteo(std::string((std::istreambuf_iterator<char>(in)), {}), de);
+  testMoon();
+  // Mond: jede Phase und jeder Ort des Textes passt ins Layout
+  sampleWeather(w, Scene::Sun, false);
+  for (const Options& o : {de, en})
+    for (int d = 0; d < 30; d++) {
+      for (Day& x : w.day) x.start += 86400;
+      layout(w, o, SAMPLE_NOW + (d + 1) * 86400LL, "Mond", int(View::Sky));
+    }
 
   // Symbole: jedes zeichnet etwas und bleibt in seinem Kasten
   for (int light = 0; light < 2; light++)
