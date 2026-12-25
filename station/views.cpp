@@ -17,14 +17,14 @@ static void header(Canvas& c, const Theme& t, const Weather& w, const Options& o
 
   const int64_t age = (nowUtc - w.updated) / 60;
   const bool stale = !w.sample && age >= STALE_MINUTES;
-  if (w.sample) snprintf(buf, sizeof buf, "%s", tr(o, "BEISPIEL", "SAMPLE"));
+  if (w.sample) snprintf(buf, sizeof buf, "%s", tr(o, "Beispiel", "Sample"));
   else if (stale && age < 120) snprintf(buf, sizeof buf, tr(o, "vor %d min", "%d min ago"), int(age));
   else if (stale && age < 2880) snprintf(buf, sizeof buf, tr(o, "vor %d Std.", "%d h ago"), int(age / 60));
   else if (stale) snprintf(buf, sizeof buf, tr(o, "vor %d Tagen", "%d days ago"), int(age / 1440));
   if (w.sample || stale) {
     const int tw = textWidth(FONT_SMALL, buf);
-    c.roundRect(right - tw - 12, 5, tw + 12, 17, 4, t.line);
-    c.text(right - 6, 18, FONT_SMALL, buf, t.text, Align::Right);
+    if (stale) c.roundRect(right - tw - 12, 5, tw + 12, 17, 4, t.line);   // nur Wichtiges bekommt einen Kasten
+    c.text(right - 6, 18, FONT_SMALL, buf, stale ? t.text : t.muted, Align::Right);
     right -= tw + 22;
   }
   const int titleW = title ? textWidth(FONT_TEXT, title) + 8 : 0;
@@ -34,64 +34,65 @@ static void header(Canvas& c, const Theme& t, const Weather& w, const Options& o
 
 // ---------------------------------------------------------------- Jetzt
 
-// Kleiner Wert unten. angle: Pfeil neben der Überschrift, NAN = keiner
-static void cell(Canvas& c, const Theme& t, int i, const char* label, const char* value, const char* unit, float angle) {
-  static constexpr int X[4] = {10, 88, 162, 252};            // Luftdruck braucht am meisten Platz
-  const int x = X[i];
-  const int lw = c.text(x, 133, FONT_SMALL, label, t.muted);
-  if (!isnan(angle)) c.arrow(x + lw + 11, 128.5f, 11, angle, t.text);
-  const int vw = c.text(x, 158, FONT_VALUE, value, t.text);
-  c.text(x + vw + 3, 158, FONT_SMALL, unit, t.muted);
+// Raster: vier gleich breite Kacheln, die Spalten darüber richten sich danach
+static constexpr int TILE_W = 72, TILE_GAP = 4, TILE_Y = 119, TILE_H = 44;
+static constexpr int COL_TEMP = 92, COL_TABLE = 236, RIGHT = Canvas::W - MARGIN;
+
+// Wert mittig, darunter Bezeichnung mit Einheit. angle: Pfeil neben dem Wert, NAN = keiner
+static void tile(Canvas& c, const Theme& t, int i, const char* value, const char* label, float angle) {
+  const int x = MARGIN + i * (TILE_W + TILE_GAP), mid = x + TILE_W / 2;
+  c.roundRect(x, TILE_Y, TILE_W, TILE_H, 5, t.panel);
+  const bool arrow = !isnan(angle);
+  const int vw = textWidth(FONT_VALUE, value), left = mid - (vw + (arrow ? 16 : 0)) / 2;
+  c.text(left, TILE_Y + 23, FONT_VALUE, value, t.text);
+  if (arrow) c.arrow(left + vw + 10, TILE_Y + 14.5f, 11, angle, t.muted);
+  c.text(mid, TILE_Y + 38, FONT_SMALL, label, t.muted, Align::Center);
+}
+
+// Zeile der kleinen Tabelle rechts: Bezeichnung links, Wert rechtsbündig
+static void row(Canvas& c, const Theme& t, int y, const char* label, float temp, const Options& o) {
+  char a[32];
+  fmtTemp(a, sizeof a, temp, o);
+  c.text(COL_TABLE, y, FONT_SMALL, label, t.muted);
+  c.text(RIGHT, y, FONT_TEXT, a, t.text, Align::Right);
 }
 
 static void viewNow(Canvas& c, const Theme& t, const Weather& w, const Options& o, uint32_t ms) {
   const Current& n = w.now;
-  char a[32], b[48];
-  drawIcon(c, t, codeInfo(n.code).sky, n.day, 14, 25, 74, ms);
+  char a[32], b[32];
+  drawIcon(c, t, codeInfo(n.code).sky, n.day, MARGIN, 32, 72, ms);
 
   // Das Gradzeichen der Schrift wäre in dieser Größe zu wuchtig, darum ein eigener Ring
   fmtTemp(a, sizeof a, n.temp, o);
   if (char* degree = strstr(a, "°")) *degree = 0;
-  const int digits = 104 + c.text(104, 90, FONT_HUGE, a, t.text), tempEnd = digits + 20;
-  c.disc(digits + 9, 40, 8, t.text);
-  c.disc(digits + 9, 40, 4.6f, t.bg);
+  const int digits = COL_TEMP + c.text(COL_TEMP, 89, FONT_HUGE, a, t.text);
+  c.disc(digits + 8, 38, 7, t.text);
+  c.disc(digits + 8, 38, 4, t.bg);
+  c.text(COL_TEMP + 2, 109, FONT_TEXT, skyText(n.code, n.day, o.lang), t.text);
 
-  // rechts: was es heute noch wird
-  const int x = 240;
-  if (tempEnd < x) {
-    fmtTemp(a, sizeof a, w.todayMax, o);
-    c.arrow(x + 5, 47, 11, 0, t.muted);
-    c.text(x + 16, 56, FONT_VALUE, a, t.text);
-    fmtTemp(a, sizeof a, w.todayMin, o);
-    c.arrow(x + 5, 76, 11, PI_F, t.muted);
-    c.text(x + 16, 85, FONT_VALUE, a, t.text);
-  }
-
-  const int tw = c.text(MARGIN + 4, 113, FONT_TEXT, skyText(n.code, n.day, o.lang), t.text);
-  fmtTemp(a, sizeof a, n.feels, o);
-  snprintf(b, sizeof b, "%s %s", tr(o, "gefühlt", "feels like"), a);
-  c.text(MARGIN + 4 + tw + 12, 113, FONT_TEXT, b, t.muted);
-
-  c.rect(MARGIN, 119, Canvas::W - 2 * MARGIN, 1, t.line);
+  row(c, t, 45, tr(o, "Gefühlt", "Feels"), n.feels, o);
+  row(c, t, 67, "Max", w.todayMax, o);
+  row(c, t, 89, "Min", w.todayMin, o);
 
   fmtNumber(a, sizeof a, windValue(n.wind, o.wind), 0, o.lang);
+  snprintf(b, sizeof b, "Wind %s", windUnit(o.wind));
   // Der Pfeil zeigt, wohin der Wind weht
-  cell(c, t, 0, "Wind", a, windUnit(o.wind), n.windFrom < 0 ? NAN : (n.windFrom + 180) * PI_F / 180);
+  tile(c, t, 0, a, b, n.windFrom < 0 ? NAN : (n.windFrom + 180) * PI_F / 180);
   fmtNumber(a, sizeof a, n.humidity < 0 ? NAN : n.humidity, 0, o.lang);
-  cell(c, t, 1, tr(o, "Feuchte", "Humidity"), a, "%", NAN);
+  tile(c, t, 1, a, tr(o, "Feuchte %", "Humidity %"), NAN);
   fmtNumber(a, sizeof a, n.pressure, 0, o.lang);
   // Tendenz: unter 1 hPa in 3 Stunden gilt als gleichbleibend
   const float d = n.pressureChange;
-  cell(c, t, 2, tr(o, "Luftdruck", "Pressure"), a, "hPa", isnan(d) ? NAN : d >= 1 ? PI_F / 4 : d <= -1 ? PI_F * 3 / 4 : PI_F / 2);
+  tile(c, t, 2, a, tr(o, "Druck hPa", "Air hPa"), isnan(d) ? NAN : d >= 1 ? PI_F / 4 : d <= -1 ? PI_F * 3 / 4 : PI_F / 2);
   fmtNumber(a, sizeof a, n.rainChance < 0 ? NAN : n.rainChance, 0, o.lang);
-  cell(c, t, 3, tr(o, "Regen", "Rain"), a, "%", NAN);
+  tile(c, t, 3, a, tr(o, "Regen %", "Rain %"), NAN);
 }
 
 // ---------------------------------------------------------------- 24 Stunden
 
 namespace chart {
 constexpr float X0 = 16, STEP = 12;                          // 24 Schritte bis x = 304
-constexpr int TOP = 25, CURVE_TOP = 73, CURVE_BOTTOM = 101, RAIN_TOP = 123, BASE = 149, LABEL = 164;
+constexpr int TOP = 27, CURVE_TOP = 76, CURVE_BOTTOM = 101, RAIN_TOP = 123, BASE = 149, LABEL = 164;
 inline float x(float hour) { return X0 + hour * STEP; }
 }
 
@@ -105,18 +106,13 @@ static void viewHours(Canvas& c, const Theme& t, const Weather& w, const Options
   }
   const int first = int((((w.firstHour + w.utcOffset) / 3600) % 24 + 24) % 24);
 
-  // Nachtstunden abgesetzt
-  for (int i = 0; i + 1 < n; i++)
-    if (!w.hour[i].day) c.rect(int(x(i)), CURVE_TOP - 24, int(STEP), BASE - CURVE_TOP + 24, t.night);
-
-  // Symbole und Uhrzeiten alle drei Stunden
+  // Symbole und Uhrzeiten alle vier Stunden. Nacht erkennt man am Mond im Symbol
   for (int i = 0; i < n; i++) {
     const int h = (first + i) % 24;
-    if (h % 3) continue;
-    c.rect(int(x(i)), BASE, 1, 3, t.muted);
+    if (h % 4) continue;
     fmtHour(buf, sizeof buf, h, o);
     c.text(int(x(i)), LABEL, FONT_SMALL, buf, t.muted, Align::Center);
-    drawIcon(c, t, codeInfo(w.hour[i].code).sky, w.hour[i].day, x(i) - 11, TOP, 21, ms);
+    drawIcon(c, t, codeInfo(w.hour[i].code).sky, w.hour[i].day, x(i) - 12, TOP, 24, ms);
   }
 
   // Höchster Niederschlag: Lage der Beschriftung vorab, damit die Temperaturen ausweichen können
@@ -163,14 +159,14 @@ static void viewHours(Canvas& c, const Theme& t, const Weather& w, const Options
         const float half = 1.1f * sqrtf(1 + dy * dy);        // Strichstärke quer zur Kurve
         const int px = int(x(i)) + k;
         for (int j = int(cy); j < RAIN_TOP - 6; j++)         // Fläche läuft nach unten aus
-          c.blend(px, j, t.temp, 0.30f * (1 - (j - cy) / (RAIN_TOP - 6 - cy)));
+          c.blend(px, j, t.temp, 0.16f * (1 - (j - cy) / (RAIN_TOP - 6 - cy)));
         for (int j = int(cy - half - 1); j <= int(cy + half + 1); j++) {
           const float top = fmaxf(cy - half, j), bottom = fminf(cy + half, j + 1);
           c.blend(px, j, t.temp, bottom - top);
         }
       }
     }
-    // Beschriftet werden nur Anfang, Höchst- und Tiefstwert
+    // Beschriftet werden nur Höchst- und Tiefstwert
     const auto mark = [&](int i, bool above) {
       const float cy = y(w.hour[i].temp);
       c.disc(x(i), cy, 5.5f, t.bg);
@@ -185,7 +181,6 @@ static void viewHours(Canvas& c, const Theme& t, const Weather& w, const Options
     };
     mark(hi, true);
     if (w.hour[hi].temp - w.hour[lo].temp >= 0.5f) mark(lo, false);
-    if (ok(0) && hi >= 3 && lo >= 3) mark(0, w.hour[0].temp > mid);
   }
 
   // Niederschlag: Balken i liegt zwischen Stunde i-1 und i, denn dort ist er gefallen

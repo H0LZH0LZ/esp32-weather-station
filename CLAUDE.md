@@ -22,6 +22,8 @@ nicht `main`; das gilt auch für den automatischen Bau.
 - **Schrift Barlow Semi Condensed (SIL OFL):** Die Vorlage bettet Agency FB ein, eine kommerzielle Schrift. Nicht übernehmen.
 - **Symbole selbst gezeichnet** (`icons.cpp`): Für die Symbole der Vorlage ist keine Herkunft angegeben. Nicht übernehmen.
 - Intern immer °C, km/h, hPa, mm, UTC; umgerechnet wird erst beim Anzeigen.
+- **Ruhiges Raster:** „Jetzt“ hat vier gleich breite Kacheln, daneben eine kleine Tabelle; „24 Stunden“ beschriftet nur
+  Höchst- und Tiefstwert, Symbole alle vier Stunden. Weitere Ansichten im gleichen Raster, Kästen nur für Wichtiges.
 - Windpfeil zeigt, wohin der Wind weht. Luftdruck gilt unter 1 hPa Änderung in 3 Stunden als gleichbleibend.
 - Open-Meteo (geprüft im README ihres Repositorys): ohne Schlüssel, nichtkommerziell, Daten CC BY 4.0 mit Link auf die
   Quelle, unter 10 000 Abfragen am Tag, CORS erlaubt (Abfragen aus der Demo also möglich).
