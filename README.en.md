@@ -16,10 +16,10 @@ set up in the browser. The data comes from [Open-Meteo](https://open-meteo.com/)
 | Now | 24 hours |
 |:---:|:---:|
 | <img src="docs/readme/jetzt-en.png" width="400" alt="Now"> | <img src="docs/readme/24-stunden-en.png" width="400" alt="24 hours"> |
-| **7 days** | **Sun and moon** |
-| <img src="docs/readme/tage-en.png" width="400" alt="7 days"> | <img src="docs/readme/sonne-und-mond-en.png" width="400" alt="Sun and moon"> |
-| **Rain radar** (Germany and surroundings) | |
-| <img src="docs/readme/regenradar-en.png" width="400" alt="Rain radar"> | |
+| **Rain radar** (Germany and surroundings) | **7 days** |
+| <img src="docs/readme/regenradar-en.png" width="400" alt="Rain radar"> | <img src="docs/readme/tage-en.png" width="400" alt="7 days"> |
+| **Sun and moon** | |
+| <img src="docs/readme/sonne-und-mond-en.png" width="400" alt="Sun and moon"> | |
 
 All pictures show sample weather, drawn by the firmware's own code.
 
@@ -55,7 +55,7 @@ In your home network at `http://weather-station.local`, in the setup Wi-Fi at `h
 | Setting | Meaning | Default |
 |---|---|---|
 | Places | up to eight, search by name or postcode | none |
-| Views | now, 24 hours, 7 days, sun and moon, rain radar, each on or off | all |
+| Views | now, 24 hours, rain radar, 7 days, sun and moon, each on or off | all |
 | Switch automatically | next view after up to 120 seconds | off |
 | Temperature | °C or °F | °C |
 | Wind | km/h, m/s or mph | km/h |

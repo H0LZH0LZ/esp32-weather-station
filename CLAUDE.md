@@ -36,6 +36,10 @@ nicht `main`; das gilt auch für den automatischen Bau.
 - Intern immer °C, km/h, hPa, mm, UTC; umgerechnet wird erst beim Anzeigen.
 - **Ruhiges Raster:** „Jetzt“ hat vier gleich breite Kacheln, daneben eine kleine Tabelle; „24 Stunden“ beschriftet nur
   Höchst- und Tiefstwert, Symbole alle vier Stunden. Weitere Ansichten im gleichen Raster, Kästen nur für Wichtiges.
+- **„Jetzt“ ausgerichtet:** Symbol, Temperatur und Tabelle haben dieselbe Mitte (y = 72), die Tabelle steht bündig über der
+  vierten Kachel. `Canvas::text` richtet nach dem ersten bzw. letzten sichtbaren Pixel aus.
+- **Reihenfolge der Ansichten** (Wunsch des Nutzers): Jetzt, 24 Stunden, Regenradar, 7 Tage, Sonne und Mond. Sie steht in
+  `VIEW_ORDER` (`station/views.h`) und `ORDER` (`web/index.html`); die Nummern der Ansichten bleiben fest, weil sie gespeichert sind.
 - **Tasks:** Anzeige und Tasten auf Kern 1, WLAN mit Webserver und Abruf je ein Task auf Kern 0. Gemeinsame Daten nur als
   Kopie über `state::`, `feed::get`, `net::info`. `net::` sonst nur aus dem Netzwerk-Task aufrufen.
 - Alle gespeicherten Orte werden geladen (höchstens 8 × 96 Abfragen am Tag), ein Ortswechsel wirkt dadurch sofort.
@@ -111,6 +115,7 @@ Das neue Projekt bleibt trotzdem **eigenständig**: Übernommener Code wird hine
 - **Links & Dokumente** in fester Reihenfolge: Demo, GitHub, Schnellstart (PDF), „Installieren“ (Im Browser, Arduino IDE, PlatformIO), „Vorbilder und Quellen“. Die Demo steht nur dort als Kachel, kein eigener Knopf.
 - **Schnellstart:** zweiseitige PDFs `docs/Schnellstart.pdf` und `docs/Quick-start.pdf`, Quelle `docs/schnellstart/`, Schrift Raleway. Ändern sich Bedienung oder Einstellungen: Texte dort anpassen und `node tools/make_schnellstart.js` laufen lassen.
 - **Querformat ist Standard** (Wunsch des Nutzers): Grundeinstellung, Demo, Bilder und Anleitungen zeigen das Display quer, USB-Buchse rechts, KEY oben, BOOT unten.
+- **Musterstandort ist München** (Wunsch des Nutzers): in allen Bildern, auf der Projektseite, im Schnellstart und als erster Ort der Demo.
 - **Board in Demo und README:** Die Demo bekommt es über `web/board.css` (nur dort, nicht in der Firmware). README-Bilder liegen mit Board in `docs/readme/`: Bild in `docs/img/` ändern, dann `python3 tools/make_board_images.py`.
 - **Menü der Einstellungsseite in allen Projekten gleich** (Wunsch des Nutzers, nur die Oszi-Uhr darf abweichen): Sprache, Darstellung, dann „Abschnitte“ mit dem Eigenen des Projekts, danach WLAN, Status, Protokoll, Zurücksetzen, zuletzt „Hilfe“ mit dem Link zur Projektseite.
 - **WLAN in allen Projekten gleich:** bis zu 8 Netze, das stärkste zuerst; ist keins erreichbar, öffnet sich das Setup-WLAN von selbst (Passwort einstellbar, das Display zeigt es). Kein Neustart nach Änderungen.

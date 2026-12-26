@@ -90,6 +90,12 @@ int Canvas::text(int x, int y, const Font& f, const char* s, Color c, Align a) {
   const int width = textWidth(f, s);
   if (a == Align::Center) x -= width / 2;
   if (a == Align::Right) x -= width;
+  // Bündig ist, was man sieht: den Leerraum am Rand des ersten bzw. letzten Zeichens abziehen
+  const Glyph *first = nullptr, *last = nullptr;
+  for (const char* p = s; const uint32_t cp = nextCodepoint(p);)
+    if (const Glyph* g = glyphOr(f, cp)) { if (!first) first = g; last = g; }
+  if (a == Align::Left && first && first->w) x -= first->x;
+  if (a == Align::Right && last && last->w) x += last->advance - last->x - last->w;
   if (log && log->n < 64) log->box[log->n++] = {x, y - f.cap, width, f.cap};
   while (uint32_t cp = nextCodepoint(s)) {
     const Glyph* g = glyphOr(f, cp);

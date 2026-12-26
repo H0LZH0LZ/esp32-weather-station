@@ -17,9 +17,7 @@ int main(int argc, char** argv) {
   o.light = atoi(argv[5]);
   static Radar radar;
   RadarInfo info;
-  float lat, lon;
-  samplePlace(Scene(atoi(argv[2])), lat, lon);
-  if (View(atoi(argv[1])) == View::Radar) { sampleRadar(radar, Scene(atoi(argv[2])), night, lat, lon); info.data = &radar; }
+  if (View(atoi(argv[1])) == View::Radar) { sampleRadar(radar, Scene(atoi(argv[2])), night, SAMPLE_LAT, SAMPLE_LON); info.data = &radar; }
   for (int i = 0; i < atoi(argv[6]); i++) {
     render(c, View(atoi(argv[1])), w, o, sampleTime(night), (info.data ? 5000 : 1000) + i * atoi(argv[7]), info);
     fwrite(px, 2, Canvas::W * Canvas::H, stdout);

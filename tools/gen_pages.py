@@ -19,10 +19,10 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 NOTE = "ERZEUGT von tools/gen_pages.py, nicht von Hand ändern."
 DEMO_WEATHER = """<div class="dw">
-<label for="dweather" data-i="dw">Wetter in der Demo</label>
-<select id="dweather"><option value="live" data-i="dlive">Echte Werte</option><option value="0" data-i="d0">Sonne</option><option value="1" data-i="d1" selected>Wolken</option><option value="2" data-i="d2">Regen</option><option value="3" data-i="d3">Schnee</option><option value="4" data-i="d4">Gewitter</option><option value="5" data-i="d5">Nebel</option></select>
-<div id="dtime"><span class="lbl" data-i="dt">Tageszeit</span>
-<div class="seg"><input type="radio" name="dn" id="dn0" value="0" checked><label for="dn0" data-i="dday">Tag</label><input type="radio" name="dn" id="dn1" value="1"><label for="dn1" data-i="dnight">Nacht</label></div></div>
+<div><label for="dweather" data-i="dw">Wetter in der Demo</label>
+<select id="dweather"><option value="live" data-i="dlive">Echte Werte</option><option value="0" data-i="d0">Sonne</option><option value="1" data-i="d1" selected>Wolken</option><option value="2" data-i="d2">Regen</option><option value="3" data-i="d3">Schnee</option><option value="4" data-i="d4">Gewitter</option><option value="5" data-i="d5">Nebel</option></select></div>
+<div id="dtime"><label for="dnight" data-i="dt">Tageszeit</label>
+<select id="dnight"><option value="0" data-i="dday">Tag</option><option value="1" data-i="dnight">Nacht</option></select></div>
 </div>"""
 
 

@@ -53,7 +53,7 @@ def main():
             shots += frames(exe, view, 0, light=1) + frames(exe, view, 2, light=1, en=1)
             sheet(shots, 2, 2).save(img / f"{name}-alle.png", optimize=True)
         # GIF: die Ansichten nacheinander, dann noch einmal mit anderem Wetter
-        seq = [f for scene in (2, 0) for view in (NOW, HOURS, DAYS, SKY, RADAR) for f in frames(exe, view, scene, n=25, ms=100)]
+        seq = [f for scene in (2, 0) for view in (NOW, HOURS, RADAR, DAYS, SKY) for f in frames(exe, view, scene, n=25, ms=100)]
         seq = [f.resize((W * 2, H * 2), Image.NEAREST) for f in seq]
         pal = sheet([f.resize((W, H)) for f in seq[::25]], 2).quantize(96)
         seq = [f.quantize(palette=pal, dither=Image.Dither.NONE) for f in seq]

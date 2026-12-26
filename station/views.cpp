@@ -38,7 +38,7 @@ static void header(Canvas& c, const Theme& t, const Weather& w, const Options& o
 
 // Raster: vier gleich breite Kacheln, die Spalten darüber richten sich danach
 static constexpr int TILE_W = 72, TILE_GAP = 4, TILE_Y = 119, TILE_H = 44;
-static constexpr int COL_TEMP = 92, COL_TABLE = 236, RIGHT = Canvas::W - MARGIN;
+static constexpr int COL_TEMP = 92, COL_TABLE = MARGIN + 3 * (TILE_W + TILE_GAP), RIGHT = Canvas::W - MARGIN;   // Tabelle über der vierten Kachel
 
 // Wert mittig, darunter Bezeichnung mit Einheit. angle: Pfeil neben dem Wert, NAN = keiner
 static void tile(Canvas& c, const Theme& t, int i, const char* value, const char* label, float angle) {
@@ -63,19 +63,21 @@ static void viewNow(Canvas& c, const Theme& t, const Weather& w, const Options& 
   const int today = w.dayAt(nowUtc);
   const Current& n = w.now;
   char a[32], b[32];
-  drawIcon(c, t, codeInfo(n.code).sky, n.day, MARGIN, 32, 72, ms);
+  // Symbol, Temperatur mit Wetterlage und Tabelle haben dieselbe Mitte (y = 72)
+  drawIcon(c, t, codeInfo(n.code).sky, n.day, MARGIN, 36, 72, ms);
 
   // Das Gradzeichen der Schrift wäre in dieser Größe zu wuchtig, darum ein eigener Ring
   fmtTemp(a, sizeof a, n.temp, o);
   if (char* degree = strstr(a, "°")) *degree = 0;
-  const int digits = COL_TEMP + c.text(COL_TEMP, 89, FONT_HUGE, a, t.text);
-  c.disc(digits + 9, 45, 7, t.text);
-  c.disc(digits + 9, 45, 4, t.bg);
-  c.text(COL_TEMP + 2, 109, FONT_TEXT, skyText(n.code, n.day, o.lang), t.text);
+  const int digits = COL_TEMP + c.text(COL_TEMP, 87, FONT_HUGE, a, t.text);
+  c.disc(digits + 9, 43, 7, t.text);
+  c.disc(digits + 9, 43, 4, t.bg);
+  const char* sky = skyText(n.code, n.day, o.lang);          // lange Wetterlagen kleiner, damit sie neben der Tabelle Platz haben
+  c.text(COL_TEMP, 107, textWidth(FONT_TEXT, sky) <= COL_TABLE - COL_TEMP - 6 ? FONT_TEXT : FONT_SMALL, sky, t.text);
 
-  row(c, t, 45, tr(o, "Gefühlt", "Feels"), n.feels, o);
-  row(c, t, 67, "Max", today < 0 ? NAN : w.day[today].max, o);
-  row(c, t, 89, "Min", today < 0 ? NAN : w.day[today].min, o);
+  row(c, t, 55, tr(o, "Gefühlt", "Feels"), n.feels, o);
+  row(c, t, 77, "Max", today < 0 ? NAN : w.day[today].max, o);
+  row(c, t, 99, "Min", today < 0 ? NAN : w.day[today].min, o);
 
   fmtNumber(a, sizeof a, windValue(n.wind, o.wind), 0, o.lang);
   snprintf(b, sizeof b, "Wind %s", windUnit(o.wind));
@@ -230,11 +232,11 @@ static void viewDays(Canvas& c, const Theme& t, const Weather& w, const Options&
     const int weekday = int((d.start + 12 * 3600 + w.utcOffset) / 86400 % 7);      // Mittag: unabhängig von der Zeitumstellung
     c.text(MARGIN, base, FONT_TEXT, i == first ? tr(o, "Heute", "Today") : (o.lang == Lang::De ? DE : EN)[weekday], t.text);
     drawIcon(c, t, codeInfo(d.code).sky, true, ICON, y + 1, 18, ms);
-    if (d.rain >= 0.05f) {
-      fmtNumber(num, sizeof num, d.rain, 1, o.lang);
-      snprintf(a, sizeof a, "%s mm", num);
-      c.text(RAIN, base, FONT_SMALL, a, t.muted, Align::Right);
-    }
+    // Trocken: "0 mm" in Grau, fehlender Wert: Strich, Regen: hervorgehoben
+    const bool wet = d.rain >= 0.05f;
+    fmtNumber(num, sizeof num, wet ? d.rain : isnan(d.rain) ? NAN : 0, wet ? 1 : 0, o.lang);
+    snprintf(a, sizeof a, isnan(d.rain) ? "%s" : "%s mm", num);
+    c.text(RAIN, base, FONT_SMALL, a, wet ? t.text : t.muted, Align::Right);
     fmtTemp(a, sizeof a, d.min, o);
     c.text(LOW, base, FONT_TEXT, a, t.muted, Align::Right);
     fmtTemp(a, sizeof a, d.max, o);
@@ -455,7 +457,7 @@ void renderInfo(Canvas& c, const Options& o, const NetInfo& n) {
     c.textFit(VALUE, y, FONT_SMALL, value, t.text, RIGHT - VALUE);
     y += 17;
   };
-  char a[48];
+  char a[64];
   if (n.ap) {
     title(n.known ? tr(o, "Setup-WLAN offen", "Setup Wi-Fi open") : tr(o, "WLAN einrichten", "Set up Wi-Fi"));
     line(tr(o, "1. WLAN", "1. Wi-Fi"), n.apName);

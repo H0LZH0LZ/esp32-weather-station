@@ -4,7 +4,6 @@
 int64_t sampleTime(bool night) { return SAMPLE_NOW + (night ? 9 * 3600 : 0); }
 
 struct Preset {
-  const char* place;
   float mean, swing;             // Tagesmittel und halbe Tagesschwankung in °C
   float feels, pressure, change, wind;
   int16_t from;
@@ -14,12 +13,12 @@ struct Preset {
 };
 
 static const Preset PRESETS[] = {
-  {"München",       20.5f, 6,    0.4f, 1021, 0.3f,  9, 250, 46,   3, {0, 0, 1, 0, 0, 1, 1, 2},          {}},
-  {"Köln",          15,    4,   -0.8f, 1014, -0.6f, 17, 280, 64, 15, {2, 2, 3, 3, 2, 1, 2, 3},          {}},
-  {"Hamburg",       12,    2.5f, -2.1f, 1002, -2.4f, 31, 235, 88, 85, {61, 63, 63, 61, 80, 3, 2, 80},   {0.6f, 2.1f, 1.7f, 0.5f, 0.3f, 0, 0, 0.4f}},
-  {"Oberstdorf",    -4,    3,   -5.2f, 1008, 1.6f, 14, 20,  91, 90, {73, 73, 75, 71, 3, 2, 85, 71},     {0.7f, 0.9f, 1.3f, 0.3f, 0, 0, 0.4f, 0.2f}},
-  {"Freiburg",      23,    7,    1.8f, 1009, -1.9f, 22, 210, 71, 70, {95, 96, 80, 3, 1, 0, 1, 2},       {3.4f, 6.2f, 0.9f, 0, 0, 0, 0, 0}},
-  {"Passau",        6,     3,   -1.2f, 1027, 0.1f,  4, 90,  98,   5, {45, 45, 48, 45, 45, 3, 2, 1},     {}},
+  {20.5f, 6,    0.4f, 1021, 0.3f,  9, 250, 46,   3, {0, 0, 1, 0, 0, 1, 1, 2},          {}},
+  {15,    4,   -0.8f, 1014, -0.6f, 17, 280, 64, 15, {2, 2, 3, 3, 2, 1, 2, 3},          {}},
+  {12,    2.5f, -2.1f, 1002, -2.4f, 31, 235, 88, 85, {61, 63, 63, 61, 80, 3, 2, 80},   {0.6f, 2.1f, 1.7f, 0.5f, 0.3f, 0, 0, 0.4f}},
+  {-4,    3,   -5.2f, 1008, 1.6f, 14, 20,  91, 90, {73, 73, 75, 71, 3, 2, 85, 71},     {0.7f, 0.9f, 1.3f, 0.3f, 0, 0, 0.4f, 0.2f}},
+  {23,    7,    1.8f, 1009, -1.9f, 22, 210, 71, 70, {95, 96, 80, 3, 1, 0, 1, 2},       {3.4f, 6.2f, 0.9f, 0, 0, 0, 0, 0}},
+  {6,     3,   -1.2f, 1027, 0.1f,  4, 90,  98,   5, {45, 45, 48, 45, 45, 3, 2, 1},     {}},
 };
 
 void sampleWeather(Weather& w, Scene s, bool night) {
@@ -27,7 +26,7 @@ void sampleWeather(Weather& w, Scene s, bool night) {
   static const float SHAPE[3] = {0.7f, 1.3f, 1.0f};          // Regen schwankt innerhalb der drei Stunden
   const int64_t now = sampleTime(night);
   w = Weather();
-  strcpy(w.place, p.place);
+  strcpy(w.place, SAMPLE_PLACE);
   w.utcOffset = 7200;
   w.updated = now - 240;
   w.sample = true;
@@ -69,12 +68,6 @@ void sampleWeather(Weather& w, Scene s, bool night) {
   n.rainChance = p.chance;
   n.code = p.code[0];
   n.day = w.hour[0].day;
-}
-
-void samplePlace(Scene s, float& lat, float& lon) {
-  static const float AT[][2] = {{48.137f, 11.575f}, {50.938f, 6.96f}, {53.551f, 9.993f}, {47.41f, 10.279f}, {47.997f, 7.842f}, {48.567f, 13.432f}};
-  lat = AT[int(s)][0];
-  lon = AT[int(s)][1];
 }
 
 // Weiches Rauschen aus Zufallswerten auf einem Gitter

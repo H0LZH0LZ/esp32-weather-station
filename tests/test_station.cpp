@@ -155,8 +155,9 @@ static void testSettings() {
   check(!s.nightAt(23), "abgeschaltet");
   // Ansichten
   const int radar = int(View::Radar);
-  check(s.nextView(3) == radar && s.nextView(radar) == 0, "nach der letzten wieder die erste");
-  check(s.nextView(3, false) == 0, "ohne Radar überspringen");
+  // Jetzt, 24 Stunden, Regenradar, 7 Tage, Sonne und Mond
+  check(s.nextView(0) == 1 && s.nextView(1) == radar && s.nextView(radar) == 2 && s.nextView(2) == 3 && s.nextView(3) == 0, "Reihenfolge der Ansichten");
+  check(s.nextView(1, false) == 2, "ohne Radar überspringen");
   s.set(P_VIEWS, 0b1001);
   check(s.nextView(0) == 3 && s.nextView(3) == 0 && s.nextView(1) == 3, "abgewählte überspringen");
   s.set(P_VIEWS, 0b0100);
@@ -299,9 +300,7 @@ static void testRadar(const Options& de, const Options& en) {
       sampleRadar(r, Scene(s), false, at[0], at[1]);
       layout(w, en, SAMPLE_NOW, "Radar Szene " + std::to_string(s), int(View::Radar));
     }
-  float lat, lon;
-  samplePlace(Scene::Rain, lat, lon);
-  sampleRadar(r, Scene::Rain, false, lat, lon);
+  sampleRadar(r, Scene::Rain, false, SAMPLE_LAT, SAMPLE_LON);
   check(r.here(r.nowFrame(SAMPLE_NOW)) > 0, "Beispielregen am Ort");
   for (uint32_t ms = 0; ms < 9200; ms += 300) {
     TextLog log;
@@ -485,6 +484,18 @@ int main(int argc, char** argv) {
       for (Day& x : w.day) x.start += 86400;
       layout(w, o, SAMPLE_NOW + (d + 1) * 86400LL, "Mond", int(View::Sky));
     }
+
+  // „7 Tage“: Regenmenge steht immer da, auch bei 0 mm und ohne Daten
+  sampleWeather(w, Scene::Sun, false);
+  for (float rain : {0.0f, 0.04f, 0.05f, 12.6f, NAN}) {
+    for (Day& d : w.day) d.rain = rain;
+    TextLog log;
+    Canvas c(px);
+    c.log = &log;
+    render(c, View::Days, w, de, SAMPLE_NOW, 0);
+    check(log.n == 4 + 7 * 4, "Regenmenge in jeder Zeile, " + std::to_string(rain));
+    checkBoxes(log, "Regenmenge " + std::to_string(rain));
+  }
 
   // Symbole: jedes zeichnet etwas und bleibt in seinem Kasten
   for (int light = 0; light < 2; light++)

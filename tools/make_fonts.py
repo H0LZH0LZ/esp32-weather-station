@@ -50,7 +50,12 @@ def main():
             if w and h:
                 img = Image.new("L", (w, h))
                 ImageDraw.Draw(img).text((-x0, -y0), ch, font=font, fill=255, anchor="ls", features=["lnum"])
-                px = [round(v / 17) for v in img.tobytes()]
+                # Leere Ränder abschneiden: canvas.cpp richtet Text nach dem ersten und letzten sichtbaren Pixel aus
+                img = img.point(lambda v: round(v / 17))
+                box = img.getbbox() or (0, 0, w, h)
+                img = img.crop(box)
+                x0, y0, w, h = x0 + box[0], y0 + box[1], img.width, img.height
+                px = list(img.tobytes())
                 for r in range(h):
                     row = px[r * w:(r + 1) * w] + [0] * (w & 1)
                     data += [row[i] << 4 | row[i + 1] for i in range(0, len(row), 2)]

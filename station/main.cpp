@@ -115,7 +115,7 @@ static void draw(Canvas& c, const state::Data& d, uint32_t now) {
   } else if (!info.online) {
     renderMessage(c, o, de ? "Verbinde mit WLAN …" : "Connecting to Wi-Fi …", "");
   } else if (!d.places.count) {
-    char url[64];
+    char url[80];
     snprintf(url, sizeof url, "http://%s.local   %s", info.host, info.ip);
     renderMessage(c, o, de ? "Jetzt im Browser einen Ort wählen" : "Now choose a place in the browser", url);
   } else if (s == feed::State::Error) {

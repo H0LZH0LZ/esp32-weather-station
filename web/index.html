@@ -119,7 +119,7 @@ h2.coll[aria-expanded=false]+*{display:none}
 .dots button:hover{filter:none}@media(hover:hover){.dots button:hover{background:var(--hov)}}
 .dots .dot{width:34px}.dots .dot::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute);opacity:.35;transition:transform .2s}
 .dots .dot[aria-current=true]::before{background:var(--acc);opacity:1;transform:scale(1.4)}
-.cap{text-align:center}.pbtn button{touch-action:manipulation;-webkit-user-select:none;user-select:none}.dw{max-width:496px;margin:12px auto 0}.pbtn{max-width:496px;margin:0 auto}.pbtn button{margin-top:10px}
+.cap{text-align:center}.pbtn button{touch-action:manipulation;-webkit-user-select:none;user-select:none}.dw{display:flex;gap:12px;max-width:496px;margin:12px auto 0}.dw>div{flex:1;min-width:0}.pbtn{max-width:496px;margin:0 auto}.pbtn button{margin-top:10px}
 .val{min-width:3.6em}
 main select{width:100%;min-height:44px;padding:0 10px;font:inherit;font-size:17px;font-weight:400;color:var(--fg);background:var(--card2);border:1px solid var(--line);border-bottom-color:var(--mute);border-radius:var(--rad)}
 .list li.tap>span:first-child small{margin:0;font-size:13px}
@@ -171,9 +171,9 @@ button.del{background:var(--card2);color:var(--err);border-color:var(--err)}butt
 <div id="views">
 <div class="chk"><input type="checkbox" id="vw0"><label for="vw0" data-i="vw0">Jetzt</label></div>
 <div class="chk"><input type="checkbox" id="vw1"><label for="vw1" data-i="vw1">24 Stunden</label></div>
+<div class="chk"><input type="checkbox" id="vw4"><label for="vw4" data-i="vw4">Regenradar</label></div>
 <div class="chk"><input type="checkbox" id="vw2"><label for="vw2" data-i="vw2">7 Tage</label></div>
 <div class="chk"><input type="checkbox" id="vw3"><label for="vw3" data-i="vw3">Sonne und Mond</label></div>
-<div class="chk"><input type="checkbox" id="vw4"><label for="vw4" data-i="vw4">Regenradar</label></div>
 <small data-i="h_radar">Radar nur für Deutschland und Umgebung. Für andere Orte wird die Ansicht übersprungen.</small>
 </div>
 <label for="auto" data-i="auto">Automatisch wechseln</label>
@@ -327,8 +327,9 @@ async function shot(){clearTimeout(shotT);let ok=false;
  clearTimeout(shotT);shotT=setTimeout(shot,document.hidden?2000:ok?(window.DEMO?80:700):3000)}
 // ---- Ansicht wechseln: wischen, Punkte, Pfeile, Pfeiltasten (wie bei der Oszilloskop-Uhr) ----
 const VNAMES=()=>[T('Jetzt','Now'),T('24 Stunden','24 hours'),T('7 Tage','7 days'),T('Sonne und Mond','Sun and moon'),T('Regenradar','Rain radar')];
+const ORDER=[0,1,4,2,3];   // wie VIEW_ORDER in station/views.h
 let cur=-1,avail=[];
-function dots(h){if(h){const [v,m]=h.split('/').map(Number);cur=v;avail=VNAMES().map((n,i)=>i).filter(i=>m>>i&1)}
+function dots(h){if(h){const [v,m]=h.split('/').map(Number);cur=v;avail=ORDER.filter(i=>m>>i&1)}
  const l=$('dotList'),key=avail.join()+lang;
  if(l.dataset.key!==key){l.dataset.key=key;l.replaceChildren(...avail.map(i=>{const b=document.createElement('button');b.type='button';b.className='dot';b.dataset.v=i;b.setAttribute('aria-label',VNAMES()[i]);b.addEventListener('click',()=>go(i,0));return b}))}
  [...l.children].forEach(b=>+b.dataset.v===cur?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current'));
@@ -353,7 +354,7 @@ lcd.addEventListener('pointerup',drop);lcd.addEventListener('pointercancel',drop
 document.querySelectorAll('[data-k]').forEach(b=>{let t=0;const go=async long=>{if(await post('/api/button',{k:b.dataset.k,long:long?1:0},true)){setTimeout(shot,150);if(b.dataset.k==='key')setTimeout(load,200)}};
  b.addEventListener('pointerdown',()=>{t=Date.now()});b.addEventListener('contextmenu',e=>e.preventDefault());
  b.addEventListener('click',()=>{go(t&&Date.now()-t>=700);t=0})});
-if(window.DEMO){const w=()=>{const m=$('dweather').value;$('dtime').hidden=m==='live';demoWeather(m,$('dn1').checked?1:0)};$('dweather').addEventListener('change',w);$('dtime').addEventListener('change',w)}
+if(window.DEMO){const w=()=>{const m=$('dweather').value;$('dtime').hidden=m==='live';demoWeather(m,+$('dnight').value)};$('dweather').addEventListener('change',w);$('dtime').addEventListener('change',w)}
 // ---- Einstellungen: jedes Bedienelement heißt wie sein Schlüssel in station/settings.h ----
 const RANGES=['auto','bright','nbright'],CHECKS=['night','flip'],HOURS=['nfrom','nto'],SEGS=[...document.querySelectorAll('[data-s]')],VIEWS=[0,1,2,3,4].map(i=>$('vw'+i));
 HOURS.forEach(k=>{for(let h=0;h<24;h++)$(k).add(new Option('',h))});

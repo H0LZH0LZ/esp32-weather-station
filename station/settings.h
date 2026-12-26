@@ -35,8 +35,10 @@ struct Settings {
   bool hasView(int view) const { return v[P_VIEWS] >> view & 1; }
   // radar: false überspringt die Radaransicht (Ort außerhalb), außer es ist die einzige gewählte
   int  nextView(int view, bool radar = true) const {
+    int at = 0;
+    while (at < int(View::Count) - 1 && int(VIEW_ORDER[at]) != view) at++;
     for (int i = 1; i <= int(View::Count); i++) {
-      const int n = (view + i) % int(View::Count);
+      const int n = int(VIEW_ORDER[(at + i) % int(View::Count)]);
       if (hasView(n) && (radar || n != int(View::Radar))) return n;
     }
     return hasView(view) ? view : int(View::Radar);
