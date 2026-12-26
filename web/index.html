@@ -111,8 +111,14 @@ h2.coll::after{content:'';position:absolute;top:calc(50% - 10px);right:6px;width
 h2.coll[aria-expanded=true]::after{transform:rotate(180deg)}
 h2.coll[aria-expanded=false]+*{display:none}
 /* Live-Bild des Displays */
-.pcb{width:fit-content;max-width:100%;margin:12px auto 0;padding:8px;background:#0c0c0e;border-radius:10px;box-shadow:inset 0 0 0 1px #2a2a2e}
-#lcd{display:block;width:480px;max-width:100%;height:auto;aspect-ratio:320/170;image-rendering:pixelated;background:#000;border-radius:2px}
+.pcb{width:fit-content;max-width:100%;margin:12px auto 0;padding:4px;background:#0c0c0e;border-radius:10px;box-shadow:inset 0 0 0 1px #2a2a2e}
+#lcd{display:block;width:640px;max-width:100%;height:auto;aspect-ratio:320/170;image-rendering:pixelated;background:#000;border-radius:2px}
+.pcb{overflow:hidden}#lcd{cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}#lcd.drag{cursor:grabbing}
+.dots{display:flex;align-items:center;justify-content:center;margin:2px 0 0}
+.dots button{width:44px;height:44px;margin:0;padding:0;border:0;background:transparent;color:var(--mute);font-size:24px;font-weight:300;line-height:1;display:flex;align-items:center;justify-content:center}
+.dots button:hover{filter:none}@media(hover:hover){.dots button:hover{background:var(--hov)}}
+.dots .dot{width:34px}.dots .dot::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute);opacity:.35;transition:transform .2s}
+.dots .dot[aria-current=true]::before{background:var(--acc);opacity:1;transform:scale(1.4)}
 .cap{text-align:center}.pbtn button{touch-action:manipulation;-webkit-user-select:none;user-select:none}.dw{max-width:496px;margin:12px auto 0}.pbtn{max-width:496px;margin:0 auto}.pbtn button{margin-top:10px}
 .val{min-width:3.6em}
 main select{width:100%;min-height:44px;padding:0 10px;font:inherit;font-size:17px;font-weight:400;color:var(--fg);background:var(--card2);border:1px solid var(--line);border-bottom-color:var(--mute);border-radius:var(--rad)}
@@ -135,7 +141,8 @@ button.del{background:var(--card2);color:var(--err);border-color:var(--err)}butt
 <div id="shade"></div>
 <main>
 <!--DEMO-->
-<div class="pcb"><canvas id="lcd" width="320" height="170" role="img" aria-label="Live-Bild / Live view"></canvas></div>
+<div class="pcb"><canvas id="lcd" width="320" height="170" tabindex="0" role="img" aria-label="Live-Bild, wischen oder Pfeiltasten wechseln die Ansicht / Live view, swipe or use the arrow keys to change the view"></canvas></div>
+<div class="dots" id="dots"><button type="button" id="prev">‹</button><span id="dotList" style="display:flex"></span><button type="button" id="next">›</button></div>
 <small class="cap" id="cap"></small>
 <div class="btns pbtn"><button type="button" class="sec" data-k="boot" data-i="bBoot">BOOT: nächste Ansicht</button><button type="button" class="sec" data-k="key" data-i="bKey">KEY: nächster Ort</button></div>
 <small class="cap" data-i="h_btn">Lang drücken wie am Board: BOOT zeigt die WLAN-Info, KEY ändert die Helligkeit.</small>
@@ -288,7 +295,7 @@ function setLang(l,keep){lang=l==='en'?'en':'de';doc.lang=lang;if(!keep)try{loca
  document.title=T('Wetterstation','Weather Station');
  $('proj').href='https://h0lzh0lz.github.io/esp32-weather-station/'+(lang==='en'?'?lang=en':'');
  langSel.value=lang;const o=themeSel.options;o[0].text=T('Automatisch','Automatic');o[1].text=T('Hell','Light');o[2].text=T('Dunkel','Dark');
- if(cfg)show(cfg);if(st)status(st);scanText();cap()}
+ if(cfg)show(cfg);if(st)status(st);scanText();cap();dots()}
 langSel.addEventListener('change',()=>{setLang(langSel.value);send({lang:lang==='en'?1:0},true);loadLog()});
 function thmSel(){let t='auto';try{t=localStorage.getItem('weather-station.theme')||'auto'}catch(e){}themeSel.value=t==='light'||t==='dark'?t:'auto'}
 themeSel.addEventListener('change',()=>{thm(themeSel.value);try{localStorage.setItem('weather-station.theme',themeSel.value)}catch(e){}});
@@ -297,15 +304,40 @@ addEventListener('storage',e=>{if(e.key==='weather-station.theme'){thm(e.newValu
 // ---- Live-Bild: Läufe aus Länge und RGB565-Farbe, siehe station/rle.h ----
 const ctx=$('lcd').getContext('2d'),img=ctx.createImageData(320,170),px=new Uint32Array(img.data.buffer);
 let live=false;
-function cap(){$('cap').textContent=live?T('Live-Bild des Displays','Live view of the display'):T('Kein Bild vom Gerät','No image from the device')}
+function cap(){$('cap').textContent=live?T('Live-Bild des Displays. Wischen wechselt die Ansicht.','Live view of the display. Swipe to change the view.'):T('Kein Bild vom Gerät','No image from the device')}
 function paint(b){let n=0;for(let i=0;i+2<b.length;i+=3){const c=b[i+1]|b[i+2]<<8,r=c>>11,g=c>>5&63,l=c&31;
   const v=(255<<24|(l<<3|l>>2)<<16|(g<<2|g>>4)<<8|(r<<3|r>>2))>>>0;px.fill(v,n,n+=b[i])}
  if(n!==px.length)throw 0;ctx.putImageData(img,0,0)}
 let shotT=null;
 async function shot(){clearTimeout(shotT);let ok=false;
- if(!document.hidden){try{const r=await fetch('/api/screen');if(r.ok){paint(new Uint8Array(await r.arrayBuffer()));ok=true}}catch(e){}
+ if(!document.hidden){try{const r=await fetch('/api/screen');if(r.ok){const b=new Uint8Array(await r.arrayBuffer());paint(b);dots(r.headers.get('X-View'));ok=true}}catch(e){}
   if(ok!==live){live=ok;cap()}}
  clearTimeout(shotT);shotT=setTimeout(shot,document.hidden?2000:ok?(window.DEMO?80:700):3000)}
+// ---- Ansicht wechseln: wischen, Punkte, Pfeile, Pfeiltasten (wie bei der Oszilloskop-Uhr) ----
+const VNAMES=()=>[T('Jetzt','Now'),T('24 Stunden','24 hours'),T('7 Tage','7 days'),T('Sonne und Mond','Sun and moon'),T('Regenradar','Rain radar')];
+let cur=-1,avail=[];
+function dots(h){if(h){const [v,m]=h.split('/').map(Number);cur=v;avail=VNAMES().map((n,i)=>i).filter(i=>m>>i&1)}
+ const l=$('dotList'),key=avail.join()+lang;
+ if(l.dataset.key!==key){l.dataset.key=key;l.replaceChildren(...avail.map(i=>{const b=document.createElement('button');b.type='button';b.className='dot';b.dataset.v=i;b.setAttribute('aria-label',VNAMES()[i]);b.addEventListener('click',()=>go(i,0));return b}))}
+ [...l.children].forEach(b=>+b.dataset.v===cur?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current'));
+ $('dots').hidden=avail.length<2;$('prev').setAttribute('aria-label',T('Vorige Ansicht','Previous view'));$('next').setAttribute('aria-label',T('Nächste Ansicht','Next view'))}
+const calm=matchMedia('(prefers-reduced-motion:reduce)'),lcd=$('lcd');
+const slide=(from,to)=>calm.matches||!lcd.animate?Promise.resolve():lcd.animate([{transform:'translateX('+from+')'},{transform:'translateX('+to+')'}],{duration:160,easing:'ease-out',fill:'forwards'}).finished;
+let going=false;
+// dir: 1 = nächste, -1 = vorige, 0 = nach Lage der Punkte; from: so weit ist das Bild schon gezogen
+async function go(v,dir,from){if(going||v===undefined)return;going=true;const d=dir||(avail.indexOf(v)<avail.indexOf(cur)?-1:1);
+ await slide(from||'0px',-105*d+'%');
+ if(await post('/api/view',{v},true))for(let i=0;i<4;i++){await shot();if(cur===v)break;await new Promise(f=>setTimeout(f,120))}   // bis das Gerät die neue Ansicht liefert
+ lcd.style.transform='';await slide(105*d+'%','0px');lcd.getAnimations&&lcd.getAnimations().forEach(a=>a.cancel());going=false}
+function step(d,from){const n=avail.length;if(!n)return;const i=avail.indexOf(cur);go(avail[i<0?0:(i+d+n)%n],d,from)}
+$('prev').addEventListener('click',()=>step(-1));$('next').addEventListener('click',()=>step(1));
+lcd.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}});
+let sx=null;
+lcd.addEventListener('pointerdown',e=>{if(e.button||going||avail.length<2)return;sx=e.clientX;lcd.setPointerCapture(e.pointerId);lcd.classList.add('drag')});
+lcd.addEventListener('pointermove',e=>{if(sx!==null&&!calm.matches)lcd.style.transform='translateX('+(e.clientX-sx)+'px)'});
+function drop(e){if(sx===null)return;const dx=e.type==='pointerup'?e.clientX-sx:0;sx=null;lcd.classList.remove('drag');
+ if(Math.abs(dx)>=40)step(dx<0?1:-1,dx+'px');else lcd.style.transform=''}
+lcd.addEventListener('pointerup',drop);lcd.addEventListener('pointercancel',drop);
 document.querySelectorAll('[data-k]').forEach(b=>{let t=0;const go=async long=>{if(await post('/api/button',{k:b.dataset.k,long:long?1:0},true)){setTimeout(shot,150);if(b.dataset.k==='key')setTimeout(load,200)}};
  b.addEventListener('pointerdown',()=>{t=Date.now()});b.addEventListener('contextmenu',e=>e.preventDefault());
  b.addEventListener('click',()=>{go(t&&Date.now()-t>=700);t=0})});

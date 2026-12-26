@@ -44,7 +44,7 @@ Only the T-Display-S3 with the 1.9″ LCD (ST7789) is supported, not the AMOLED,
 | KEY | next saved place | brightness |
 
 On the settings page: places, views and automatic switching, units (°C/°F, km/h, m/s, mph, 12/24 hours),
-dark, light or following the sun, brightness, dimming at night, up to 8 Wi-Fi networks, live view, status, log, reset.
+dark, light or following the sun, brightness, dimming at night, up to 8 Wi-Fi networks, live view (swipe to change the view), status, log, reset.
 [Demo without a board](https://h0lzh0lz.github.io/esp32-weather-station/demo/?lang=en)
 
 The page has no password of its own: anyone on the same Wi-Fi can change the display.

@@ -16,7 +16,9 @@ namespace {
 WebServer         server(80);
 volatile float    fps = 0;
 volatile Press    pressed = Press::None;
+volatile int      viewWanted = -1;
 volatile bool     frameWanted = false;
+int               frameView = -1, frameViews = 0;   // gehören zur Kopie
 SemaphoreHandle_t frameReady;
 uint16_t*         frameCopy = nullptr;      // beide im PSRAM
 uint8_t*          packed = nullptr;
@@ -121,6 +123,7 @@ void sendScreen() {
   if (!xSemaphoreTake(frameReady, pdMS_TO_TICKS(500))) { frameWanted = false; server.send(503, "text/plain", "503"); return; }
   const size_t n = rleEncode(frameCopy, PIXELS, packed);
   server.sendHeader("Cache-Control", "no-store");
+  server.sendHeader("X-View", String(frameView) + "/" + frameViews);
   server.send_P(200, "application/octet-stream", reinterpret_cast<const char*>(packed), n);
 }
 
@@ -204,6 +207,12 @@ void begin() {
     else pressed = key ? Press::Key : Press::Boot;
     result("ok");
   });
+  post("/api/view", [] {
+    const int v = server.arg("v").length() ? int(server.arg("v").toInt()) : -1;
+    const bool ok = v >= 0 && v < int(View::Count);
+    if (ok) viewWanted = v;
+    result(ok, "invalid");
+  });
   post("/api/refresh", [] { feed::refresh(); result("ok"); });
   post("/api/wifi", postWifi);
   post("/api/wifi/delete", postWifiDelete);
@@ -224,10 +233,18 @@ Press takePress() {
   return p;
 }
 
-void offerFrame(const uint16_t* frame) {
+int takeView() {
+  const int v = viewWanted;
+  if (v >= 0) viewWanted = -1;
+  return v;
+}
+
+void offerFrame(const uint16_t* frame, int view, int views) {
   if (!frameWanted || !frameCopy) return;
   frameWanted = false;
   memcpy(frameCopy, frame, PIXELS * 2);
+  frameView = view;
+  frameViews = views;
   xSemaphoreGive(frameReady);
 }
 

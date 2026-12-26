@@ -2,7 +2,7 @@
 #pragma once
 #include <stdint.h>
 
-#define FIRMWARE_VERSION "0.10.0"
+#define FIRMWARE_VERSION "0.11.0"
 
 static constexpr const char* AP_NAME  = "Weather-Station";   // Setup-WLAN
 static constexpr const char* HOSTNAME = "weather-station";   // http://weather-station.local

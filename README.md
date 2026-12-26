@@ -44,7 +44,7 @@ Unterstützt wird nur das T-Display-S3 mit 1,9″-LCD (ST7789), nicht die AMOLED
 | KEY | nächster gespeicherter Ort | Helligkeit |
 
 Auf der Einstellungsseite: Orte, Ansichten und automatischer Wechsel, Einheiten (°C/°F, km/h, m/s, mph, 12/24 Stunden),
-dunkel, hell oder nach Sonnenstand, Helligkeit, Nachtabsenkung, bis zu 8 WLANs, Live-Bild, Status, Protokoll, Zurücksetzen.
+dunkel, hell oder nach Sonnenstand, Helligkeit, Nachtabsenkung, bis zu 8 WLANs, Live-Bild (wischen wechselt die Ansicht), Status, Protokoll, Zurücksetzen.
 [Demo ohne Board](https://h0lzh0lz.github.io/esp32-weather-station/demo/)
 
 Die Seite hat kein eigenes Passwort: Wer im selben WLAN ist, kann die Anzeige verstellen.

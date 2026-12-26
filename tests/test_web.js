@@ -76,6 +76,37 @@ const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 55.758
   if (out) await p.locator('#lcd').screenshot({ path: path.join(out, 'einrichtung.png') });
   check(!p.errors.length, 'Bedienung: ' + p.errors);
   const offline = await open({ ...sizes.handy }, '?lang=de', { block: true }); await offline.fill('#q', 'Ulm'); await offline.click('#qBtn'); await offline.waitForFunction(() => /Suche nicht möglich/.test(document.querySelector('#msg').textContent)); check(true, 'Suche ohne Internet');
+  // Live-Bild: wischen, Punkte, Pfeile, Tasten; nur wählbare Ansichten
+  await Promise.all(Object.entries(sizes).map(async ([size, o]) => {
+    const g = await open({ ...o }, '?lang=de');
+    const at = async (i, what) => { await g.waitForFunction(() => !going, null, { timeout: 4000 }).catch(() => {}); await g.waitForTimeout(150);
+      const [c, dot, t] = await g.evaluate(() => { const d = document.querySelector('#dotList [aria-current]'); return [cur, d ? +d.dataset.v : -1, new DOMMatrix(getComputedStyle(lcd).transform).m41]; });
+      check(c === i && dot === i && Math.abs(t) < 1, `Live-Bild ${size}, ${what}: Ansicht ${c}, Punkt ${dot}, Versatz ${t} statt ${i}`); };
+    await at(0, 'Anfang');
+    await g.click('#next'); await at(1, 'Pfeil vor'); await g.click('#prev'); await at(0, 'Pfeil zurück'); await g.click('#prev'); await at(4, 'über den Anfang');
+    await g.locator('#dotList .dot').nth(2).click(); await at(2, 'Punkt');
+    await g.focus('#lcd'); await g.keyboard.press('ArrowLeft'); await at(1, 'Pfeiltaste');
+    await g.evaluate(() => scrollTo(0, 0));
+    const b = await g.locator('#lcd').boundingBox(), y = b.y + b.height / 2, mid = b.x + b.width / 2;
+    const cdp = size === 'handy' && await g.context().newCDPSession(g);
+    const swipe = async dx => {
+      if (!cdp) { await g.mouse.move(mid - dx / 2, y); await g.mouse.down(); await g.mouse.move(mid + dx / 2, y, { steps: 6 }); await g.mouse.up(); return; }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: mid - dx / 2, y }] });
+      for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: mid - dx / 2 + dx * i / 8, y }] }); await g.waitForTimeout(12); }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    await swipe(-180); await at(2, 'nach links wischen'); await swipe(180); await at(1, 'nach rechts wischen'); await swipe(18); await at(1, 'kleine Bewegung zählt nicht');
+    await g.uncheck('#vw2'); await g.waitForFunction(() => avail.length === 4); await g.evaluate(() => scrollTo(0, 0)); await swipe(-180); await at(3, 'abgewählte Ansicht übersprungen');
+    if (cdp) {   // senkrecht scrollt die Seite, statt zu blättern
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: mid, y }] });
+      for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: mid, y: y - 20 * i }] }); await g.waitForTimeout(12); }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await g.waitForTimeout(300);
+      check(await g.evaluate(() => scrollY > 50), 'senkrecht scrollt die Seite'); await at(3, 'senkrecht blättert nicht');
+    }
+    if (out) { await g.evaluate(() => scrollTo(0, 0)); await g.screenshot({ path: path.join(out, 'demo-' + size + '.png') }); }
+    check(!g.errors.length, 'Live-Bild: ' + g.errors);
+  }));
+
   // Demo mit echten Werten (nachgebaute Antwort, passende Uhrzeit)
   const SAMPLE = new Date(1781267520 * 1000), l = await open({ ...sizes.handy }, '?lang=de', { time: SAMPLE });
   const lw = (f, what) => l.waitForFunction(f, null, { timeout: 4000 }).then(() => check(true, what), () => check(false, what));
