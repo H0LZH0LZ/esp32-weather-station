@@ -457,7 +457,7 @@ void renderInfo(Canvas& c, const Options& o, const NetInfo& n) {
     c.textFit(VALUE, y, FONT_SMALL, value, t.text, RIGHT - VALUE);
     y += 17;
   };
-  char a[48];
+  char a[64];
   if (n.ap) {
     title(n.known ? tr(o, "Setup-WLAN offen", "Setup Wi-Fi open") : tr(o, "WLAN einrichten", "Set up Wi-Fi"));
     line(tr(o, "1. WLAN", "1. Wi-Fi"), n.apName);
