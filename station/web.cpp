@@ -6,6 +6,7 @@
 #include "config.h"
 #include "feed.h"
 #include "log.h"
+#include "names.h"
 #include "net.h"
 #include "rle.h"
 #include "state.h"
@@ -97,7 +98,7 @@ void sendStatus() {
   else w = Weather();
   const int64_t now = time(nullptr);
   static const char* const NAMES[] = {"waiting", "clock", "loading", "ready", "error"};
-  String j = String("{\"online\":") + (on ? 1 : 0) + ",\"ssid\":" + quote(on ? WiFi.SSID() : String()) +
+  String j = "{" + names::json() + ",\"online\":" + (on ? 1 : 0) + ",\"ssid\":" + quote(on ? WiFi.SSID() : String()) +
              ",\"ip\":\"" + (on ? WiFi.localIP().toString() : String()) + "\",\"rssi\":" + (on ? WiFi.RSSI() : 0) +
              ",\"ap\":" + (net::apOn() ? 1 : 0) + ",\"appass\":" + (net::apPass().length() ? 1 : 0) +
              ",\"weather\":\"" + NAMES[int(s)] + "\",\"age\":" + (w.updated ? int((now - w.updated) / 60) : -1) + ",\"error\":" + quote(error) +
@@ -167,6 +168,7 @@ void run(void*) {
     if (later == Later::Restart) {
       state::erase();
       net::erase();
+      names::erase();
       ESP.restart();
     }
     later = Later::Nothing;
@@ -217,6 +219,7 @@ void begin() {
   post("/api/wifi", postWifi);
   post("/api/wifi/delete", postWifiDelete);
   post("/api/appass", [] { result(net::setApPass(server.arg("pw")), "invalid"); });
+  post("/api/host", [] { result(names::set(server.arg("name")), "badname"); });
   post("/api/reset", [] { result("ok"); soon(Later::Restart); });
   server.onNotFound([] {
     if (!net::apOn()) { server.send(404, "text/plain", "404"); return; }

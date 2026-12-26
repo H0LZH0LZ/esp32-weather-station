@@ -155,7 +155,7 @@ const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 55.758
   check(!s3.url().includes('ort='), 'Standort steht nicht mehr in der Adresse'); check(!seen.some(u => /50\.9|6\.9/.test(u)), 'Standort geht nicht an die Hilfsseite');
   await s3.click('#f_loc button'); spot = await saved(s3, 'Mein Standort'); check(spot.name === 'Mein Standort' && spot.lat === 50.94 && spot.lon === 6.96, 'Standort am Gerät gespeichert: ' + JSON.stringify(spot));
   for (const [back, ok] of [['https://boese.example/', 0], ['http://boese.example/', 0], ['http://192.168.178.42/', 1], ['http://192.168.boese.example/', 0], ['http://weather-station.local@boese.example/', 0], ['http://weather-station.local.boese.example/', 0],
-    ['http://10.0.0.5/x?y', 1], ['http://172.32.0.1/', 0], ['http://172.20.0.1/', 1], ['http://8.8.8.8/', 0], ['javascript:alert(1)', 0], ['', 0]]) {
+    ['http://10.0.0.5/x?y', 1], ['http://weather-station-2.local/', 1], ['http://wetter.boese.local/', 0], ['http://local/', 0], ['http://172.32.0.1/', 0], ['http://172.20.0.1/', 1], ['http://8.8.8.8/', 0], ['javascript:alert(1)', 0], ['', 0]]) {
     await s3.goto(HELP + '/esp32-weather-station/standort/?lang=de&back=' + encodeURIComponent(back));
     check(await s3.isVisible('#go') === !!ok, 'Rücksprung nach ' + back);
   }

@@ -38,10 +38,10 @@ small{display:block;margin-top:14px;font-size:14px;color:var(--mute)}#msg{color:
 const $=id=>document.getElementById(id),q=new URLSearchParams(location.search);
 const lang=q.get('lang')==='en'||(q.get('lang')!=='de'&&!/^de/i.test(navigator.language||'de'))?'en':'de',T=(de,en)=>lang==='en'?en:de;
 document.documentElement.lang=lang;document.title=T('Standort – Wetterstation','Location – Weather Station');
-// Nur Geräte im Heimnetz: sonst könnte ein fremder Link den Standort an eine beliebige Seite weiterreichen
+// Nur Geräte im Heimnetz (private Adresse oder Name.local, den es nur dort gibt): sonst könnte ein fremder Link den Standort an eine beliebige Seite weiterreichen
 function home(text){let u;try{u=new URL(text)}catch(e){return null}
  const h=u.hostname,n=/^\d+\.\d+\.\d+\.\d+$/.test(h)?h.split('.').map(Number):null;
- const near=h==='weather-station.local'||(n&&(n[0]===10||(n[0]===192&&n[1]===168)||(n[0]===172&&n[1]>=16&&n[1]<=31)));
+ const near=/^[a-z0-9-]+\.local$/.test(h)||(n&&(n[0]===10||(n[0]===192&&n[1]===168)||(n[0]===172&&n[1]>=16&&n[1]<=31)));
  return u.protocol==='http:'&&near&&!u.username&&!u.password?u.origin+'/':null}
 const target=home(q.get('back')||'');
 $('h').textContent=T('Aktueller Standort','Current location');
