@@ -3,6 +3,13 @@
 #include <stdint.h>
 
 #define FIRMWARE_VERSION "0.10.0"
+// Grundversion, die letzte Stelle zählt der Bau selbst hoch: tools/version.py
+#ifdef BUILD_VERSION
+#define VERSION_TEXT_(x) #x
+#define VERSION_TEXT(x) VERSION_TEXT_(x)
+#undef FIRMWARE_VERSION
+#define FIRMWARE_VERSION VERSION_TEXT(BUILD_VERSION)
+#endif
 
 static constexpr const char* AP_NAME  = "Weather-Station";   // Setup-WLAN
 static constexpr const char* HOSTNAME = "weather-station";   // http://weather-station.local
