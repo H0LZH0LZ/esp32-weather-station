@@ -18,15 +18,18 @@ window.WeatherDisplay = function () {
   self.set = function (key, value) { X.set(keys.indexOf(key), value); };
   self.nextView = function (v) { return X.nextView(v); };
   self.hasView = function (v) { return !!X.hasView(v); };
-  self.scene = function (s, night, place) { name(place); X.scene(s, night ? 1 : 0); live = false; };
+  self.scene = function (s, night, place, lat, lon) { name(place); X.scene(s, night ? 1 : 0, lat, lon); live = false; };
   self.url = function (lat, lon) { return text(X.url(lat, lon)); };
   self.live = function (json, place) {   // Antwort von Open-Meteo; Rückgabe: '' oder Fehlermeldung
-    var b = new TextEncoder().encode(json), at = X.input(b.length);
-    if (!at) { return 'zu lang'; }
-    name(place); mem().set(b, at);
-    live = !X.parse(b.length, Date.now() / 1000);
+    name(place);
+    var n = put(json);
+    live = !X.parse(n, Date.now() / 1000);
     return live ? '' : text(X.error());
   };
+  function put(text) { var b = new TextEncoder().encode(text), at = X.input(b.length); mem().set(b, at); return b.length; }
+  self.covers = function (lat, lon) { return !!X.covers(lat, lon); };   // vergisst das bisherige Radarbild
+  self.radarUrl = function (lat, lon) { return text(X.radarUrl(lat, lon)); };
+  self.radar = function (json, lat, lon) { return X.parseRadar(put(json), lat, lon, Date.now() / 1000) ? text(X.error()) : ''; };
   self.draw = function (view, ms) { return packed(X.draw(view, ms, live ? Date.now() / 1000 : 0)); };
   self.info = function (online) { return packed(X.info(online ? 1 : 0)); };
   self.loading = function () { return packed(X.loading()); };

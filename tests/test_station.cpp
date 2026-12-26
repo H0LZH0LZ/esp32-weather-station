@@ -7,6 +7,7 @@
 #include <string>
 #include "../station/fonts/fonts.h"
 #include "../station/icons.h"
+#include "../station/inflate.h"
 #include "../station/moon.h"
 #include "../station/openmeteo.h"
 #include "../station/rle.h"
@@ -37,13 +38,15 @@ static void checkBoxes(const TextLog& log, const std::string& where) {
   }
 }
 
+static RadarInfo radarInfo;   // für alle Layoutprüfungen
+
 static void layout(const Weather& w, const Options& o, int64_t now, const std::string& what, int only = -1) {
   for (int v = 0; v < int(View::Count); v++) {
     if (only >= 0 && v != only) continue;
     TextLog log;
     Canvas c(px);
     c.log = &log;
-    render(c, View(v), w, o, now, 1234);
+    render(c, View(v), w, o, now, 1234, radarInfo);
     const std::string where = what + ", Ansicht " + std::to_string(v);
     check(log.n > 0 && log.n < 64, where + " Anzahl");
     checkBoxes(log, where);
@@ -151,11 +154,17 @@ static void testSettings() {
   s.set(P_NIGHT, 0);
   check(!s.nightAt(23), "abgeschaltet");
   // Ansichten
-  check(s.nextView(3) == 0, "nach der letzten wieder die erste");
+  const int radar = int(View::Radar);
+  check(s.nextView(3) == radar && s.nextView(radar) == 0, "nach der letzten wieder die erste");
+  check(s.nextView(3, false) == 0, "ohne Radar überspringen");
   s.set(P_VIEWS, 0b1001);
   check(s.nextView(0) == 3 && s.nextView(3) == 0 && s.nextView(1) == 3, "abgewählte überspringen");
   s.set(P_VIEWS, 0b0100);
   check(s.nextView(2) == 2, "nur eine Ansicht");
+  s.set(P_VIEWS, 1 << radar);
+  check(s.nextView(0, false) == radar && s.nextView(radar, false) == radar, "nur Radar gewählt, Ort außerhalb");
+  s.set(P_VIEWS, 0b10001);
+  check(s.nextView(0, false) == 0, "Radar nicht verfügbar, eine Ansicht bleibt");
   s.set(P_VIEWS, 0);
   check(s[P_VIEWS] > 0, "nie ganz ohne Ansicht");
   // Hell/dunkel nach Sonnenstand
@@ -194,6 +203,121 @@ static void testSettings() {
       for (int k = 0; k < packed[i]; k++) same = at < size_t(Canvas::W * Canvas::H) && px[at++] == (packed[i + 1] | packed[i + 2] << 8);
     check(same && at == size_t(Canvas::W * Canvas::H), "Live-Bild " + std::to_string(kind));
   }
+}
+
+static std::string readFile(const char* name) {
+  std::ifstream in(name);
+  return std::string((std::istreambuf_iterator<char>(in)), {});
+}
+
+static void testRadar(const Options& de, const Options& en) {
+  // Eckpunkte des Rasters laut Bright Sky, dort auf den Außenkanten der Pixel
+  struct { double lat, lon, x, y; } corners[] = {
+    {55.86208711, 1.463301510, -0.5, -0.5}, {55.84543856, 18.73161645, 1099.5, -0.5},
+    {45.68460578, 16.58086935, 1099.5, 1199.5}, {45.69642538, 3.566994635, -0.5, 1199.5}};
+  for (auto& k : corners) {
+    double x, y;
+    radar::project(k.lat, k.lon, x, y);
+    check(fabs(x - k.x) < 0.02 && fabs(y - k.y) < 0.02, "Projektion: " + std::to_string(x) + ", " + std::to_string(y));
+  }
+  check(radar::covers(48.1f, 11.6f) && radar::covers(47.4f, 8.5f) && !radar::covers(40.7f, -74) && !radar::covers(51.5f, 0) && !radar::covers(NAN, 0), "Radarbereich");
+
+  // Entpacker: unverpackter Block, danach Müll
+  const uint8_t stored[] = {0x78, 0x01, 1, 3, 0, 0xFC, 0xFF, 'a', 'b', 'c', 0, 0, 0, 0};
+  uint8_t out[4];
+  check(zlibInflate(stored, sizeof stored, out, 3) && !memcmp(out, "abc", 3), "unverpackter Block");
+  check(!zlibInflate(stored, sizeof stored, out, 2) && !zlibInflate(stored, sizeof stored, out, 4) && !zlibInflate(stored, 8, out, 3), "falsche Länge");
+
+  static Radar r;
+  static constexpr float LAT = 53.551f, LON = 9.993f;
+  const auto parse = [&](std::string json, float lat, float lon, int64_t now, std::string* why = nullptr) {
+    char error[96] = "";
+    const bool ok = radar::parse(&json[0], json.size(), lat, lon, now, r, error, sizeof error);
+    if (why) *why = error;
+    return ok;
+  };
+  const std::string json = readFile("tests/data/radar-nachgebaut.json");
+  std::string why;
+  check(parse(json, LAT, LON, SAMPLE_NOW, &why), "Radar lesen: " + why);
+  check(r.frames == 25 && r.time[0] == 1781264100 && r.time[24] == 1781264100 + 24 * 300 && r.updated == SAMPLE_NOW, "Radarzeiten");
+  check(r.nowFrame(SAMPLE_NOW) == 11 && r.nowFrame(r.time[0] - 1) == -1 && r.nowFrame(r.time[24] + 299) == 24 && r.nowFrame(r.time[24] + 300) == -1, "aktuelles Radarbild");
+  bool same = true;
+  for (int i = 0; i < 25; i++)
+    for (int y = 0; y < Radar::H; y++)
+      for (int x = 0; x < Radar::W; x++)
+        same &= r.level[i][y * Radar::W + x] == Radar::levelOf(x > 40 + 10 * i ? 0 : x < 5 ? 200 : (x * 7 + y * 3) % 9 + 5);
+  check(same, "Radarpixel, alle Packarten");
+  check(!r.here(11) && r.here(12) && r.here(24), "Regen am Ort");
+  char url[160];
+  radar::buildUrl(url, sizeof url, LAT, LON);
+  char want[160];
+  snprintf(want, sizeof want, "https://api.brightsky.dev/radar?bbox=%d,%d,%d,%d&format=compressed", r.top, r.left, r.top + 121, r.left + 319);
+  same &= !strcmp(url, want);
+  check(same, std::string("Radaradresse ") + url);
+
+  // Text zum Ort: Die Front kommt mit Bild 12 an
+  Weather w;
+  sampleWeather(w, Scene::Rain, false);
+  radarInfo.data = &r;
+  layout(w, de, SAMPLE_NOW, "Radar nachgebaut", int(View::Radar));
+
+  // Ausschnitt über den Rand hinaus
+  const bool edge = parse(readFile("tests/data/radar-rand.json"), 55.7580f, 2.4437f, SAMPLE_NOW, &why);
+  check(edge, "Radar am Rand: " + why);
+  check(r.left == -100 && r.top == -41, "Lage am Rand");
+  check(r.level[3][41 * Radar::W + 200] == Radar::levelOf(30) && r.level[3][60 * Radar::W + 100] == Radar::levelOf(30) && !r.level[3][60 * Radar::W + 99] && !r.level[3][40 * Radar::W + 200], "Pixel am Rand");
+  const auto dot = [&](int x, int y) { return r.level[7][(y + 41) * Radar::W + x + 100] > 0; };
+  check(!dot(100, 30) && !dot(120, 30) && !dot(121, 31), "Störpixel entfernt");
+  check(dot(140, 30) && dot(141, 30) && dot(140, 31), "kleiner Schauer bleibt");
+  layout(w, de, SAMPLE_NOW, "Radar am Rand", int(View::Radar));
+
+  // Unbrauchbares
+  const auto refused = [&](const std::string& s, int64_t now, const char* expected) {
+    std::string reason;
+    check(!parse(s, LAT, LON, now, &reason) && !r.updated && !r.frames && reason.find(expected) != std::string::npos, "Radar ablehnen: " + reason + " statt " + expected);
+  };
+  refused("{\"detail\":\"lat/lon lies outside the radar data range\"}", SAMPLE_NOW, "outside");
+  refused("{\"radar\":[]}", SAMPLE_NOW, "keine Radardaten");
+  refused(json.substr(0, json.size() / 2), SAMPLE_NOW, "JSON");
+  refused(json, SAMPLE_NOW + 86400, "Uhrzeit");
+  refused(swap(json, "\"precipitation_5\": \"", "\"precipitation_5\": \"AAAA"), SAMPLE_NOW, "Radarbild 0");
+  refused(swap(json, "T11:35", "Tbald"), SAMPLE_NOW, "Radarbild 0");
+  check(!parse(json, 55.7580f, 2.4437f, SAMPLE_NOW), "Bildgröße passt nicht zum Ort");
+  // zufällig beschädigte Daten dürfen nichts überschreiben (Adress-Sanitizer)
+  uint32_t seed = 1;
+  for (int i = 0; i < 60; i++) {
+    std::string broken = json;
+    for (int k = 0; k < 8; k++) { seed = seed * 1103515245 + 12345; broken[200 + (seed >> 8) % 20000] = "ABCxyz019+/"[(seed >> 4) % 11]; }
+    parse(broken, LAT, LON, SAMPLE_NOW);
+  }
+
+  // Layout: alle Szenen, auch an den Rändern der Karte, jedes Bild der Animation, beide Sprachen
+  static const float AT_PLACES[][2] = {{53.551f, 9.993f}, {52.52f, 13.405f}, {50.11f, 8.68f}, {47.6f, 13}, {54.9f, 8.3f}, {51.3f, 6.2f}, {49, 2.4f}, {46, 5}};
+  for (int s = 0; s < int(Scene::Count); s++)
+    for (auto& at : AT_PLACES) {
+      sampleWeather(w, Scene(s), false);
+      sampleRadar(r, Scene(s), false, at[0], at[1]);
+      layout(w, en, SAMPLE_NOW, "Radar Szene " + std::to_string(s), int(View::Radar));
+    }
+  float lat, lon;
+  samplePlace(Scene::Rain, lat, lon);
+  sampleRadar(r, Scene::Rain, false, lat, lon);
+  check(r.here(r.nowFrame(SAMPLE_NOW)) > 0, "Beispielregen am Ort");
+  for (uint32_t ms = 0; ms < 9200; ms += 300) {
+    TextLog log;
+    Canvas c(px);
+    c.log = &log;
+    render(c, View::Radar, w, de, SAMPLE_NOW, ms, radarInfo);
+    checkBoxes(log, "Radaranimation");
+  }
+  for (const char* e : {"", "HTTP 503: Service Unavailable und noch viel mehr Text, der nicht auf eine Zeile passt"})
+    for (int covered = 0; covered < 2; covered++) {
+      radarInfo = RadarInfo();
+      radarInfo.covered = covered;
+      radarInfo.error = e;
+      for (const Options& o : {de, en}) layout(w, o, SAMPLE_NOW, "Radar ohne Daten", int(View::Radar));
+    }
+  radarInfo = RadarInfo();
 }
 
 static void testInfo(const Options& o) {
@@ -242,7 +366,41 @@ static int show(const char* file) {
   return failed || w.hours != Weather::HOURS || w.days != Weather::DAYS;
 }
 
+// Echte Radarantwort auswerten und das aktuelle Bild als PPM schreiben
+static int showRadar(const char* file, float lat, float lon, const char* picture) {
+  static Radar r;
+  const std::string json = readFile(file);
+  char error[96] = "";
+  const int64_t now = time(nullptr);
+  if (!radar::parse(json.data(), json.size(), lat, lon, now, r, error, sizeof error)) { printf("Radar abgelehnt: %s\n", error); return 1; }
+  const int f = r.nowFrame(now);
+  int wet = 0;
+  for (int i = 0; i < Radar::W * Radar::H; i++) wet += r.level[f][i] > 0;
+  printf("Radar: %d Bilder, %d Minuten zurück bis %d Minuten voraus, %d KB, nass %.1f %%, am Ort Stärke %d\n", r.frames, int(now - r.time[0]) / 60,
+         int(r.time[r.frames - 1] - now) / 60, int(json.size() / 1024), wet * 100.0 / (Radar::W * Radar::H), r.here(f));
+  Weather w;
+  strcpy(w.place, "echt");
+  w.updated = now;
+  RadarInfo info;
+  info.data = &r;
+  Canvas c(px);
+  render(c, View::Radar, w, Options(), now, uint32_t(f * 300 + 10), info);
+  std::ofstream out(picture, std::ios::binary);
+  out << "P6 320 170 255\n";
+  for (uint16_t p : px) for (int v : {(p >> 11) * 255 / 31, (p >> 5 & 63) * 255 / 63, (p & 31) * 255 / 31}) out.put(char(v));
+  return r.frames != Radar::FRAMES;
+}
+
 int main(int argc, char** argv) {
+  if (argc == 4) {                                           // Adressen für tests/live.sh
+    char url[720];
+    openmeteo::buildUrl(url, sizeof url, float(atof(argv[2])), float(atof(argv[3])));
+    puts(url);
+    radar::buildUrl(url, sizeof url, float(atof(argv[2])), float(atof(argv[3])));
+    puts(url);
+    return 0;
+  }
+  if (argc == 6) return showRadar(argv[2], float(atof(argv[3])), float(atof(argv[4])), argv[5]);
   if (argc > 1) return show(argv[1]);
   char b[48];
   Options de, en;
@@ -318,6 +476,7 @@ int main(int argc, char** argv) {
   testOpenMeteo(std::string((std::istreambuf_iterator<char>(in)), {}), de);
   testMoon();
   testSettings();
+  testRadar(de, en);
   for (const Options& o : {de, en}) testInfo(o);
   // Mond: jede Phase und jeder Ort des Textes passt ins Layout
   sampleWeather(w, Scene::Sun, false);

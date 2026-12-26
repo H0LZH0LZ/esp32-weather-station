@@ -1,6 +1,6 @@
 /* Demo: beantwortet die Anfragen der Einstellungsseite im Browser (statt station/web.cpp). */
 window.DEMO = true;
-window.DEMO_EN = {demo:'<b>Demo:</b> this is the page your board serves. The device is simulated. Place search and real values come from Open-Meteo, everything else stays in this browser.',
+window.DEMO_EN = {demo:'<b>Demo:</b> this is the page your board serves. The device is simulated. Place search and real values come from Open-Meteo, the real radar from Bright Sky, everything else stays in this browser.',
   dw:'Weather in the demo',dlive:'Real values',d0:'Sun',d1:'Clouds',d2:'Rain',d3:'Snow',d4:'Thunderstorm',d5:'Fog',dt:'Time of day',dday:'Day',dnight:'Night'};
 (function () {
   var real = window.fetch, t0 = Date.now(), nets = ['FRITZ!Box Demo'], appass = 0, scanAt = 0, view = 0, viewAt = t0, p = null, log = [], infoUntil = 0;
@@ -25,6 +25,13 @@ window.DEMO_EN = {demo:'<b>Demo:</b> this is the page your board serves. The dev
       });
     return c;
   }
+  function loadRadar(x) {   // Radar vom DWD über Bright Sky, wie das Gerät alle 10 Minuten
+    var c = cache[key(x)];
+    if (c.radarAt && Date.now() - c.radarAt < 600000) { return; }
+    c.radarAt = Date.now();
+    var done = function (t) { c.radar = t; var e = shown.indexOf(key(x)) >= 0 ? D.radar(t, x.lat, x.lon) : ''; say(e ? 'Radar für ' + x.name + ': ' + e : 'Radar geladen: ' + x.name); };
+    real(D.radarUrl(x.lat, x.lon)).then(function (r) { return r.text(); }).then(done, function () { done(''); });
+  }
   window.demoWeather = function (m, n) { mode = m; night = n; };
   function apply() { for (var k in p) { D.set(k, p[k][0]); } }
   function config() { return { p: p, places: places, cur: cur }; }
@@ -34,10 +41,12 @@ window.DEMO_EN = {demo:'<b>Demo:</b> this is the page your board serves. The dev
     if (c && c.busy) { return D.loading(); }
     var want = [mode, night, key(x), x.name, c && c.at].join();
     if (want !== shown) {
-      if (!c || c.error || D.live(c.json, x.name)) { D.scene(c ? 1 : +mode, night, x.name); }
+      if (!c || c.error || D.live(c.json, x.name)) { D.scene(c ? 1 : +mode, night, x.name, x.lat, x.lon); }
+      else if (D.covers(x.lat, x.lon) && c.radar !== undefined) { D.radar(c.radar, x.lat, x.lon); }
       shown = want;
     }
     if (!D.hasView(view) || (auto && Date.now() - viewAt >= auto)) { view = D.nextView(view); viewAt = Date.now(); }
+    if (c && !c.error && view === 4) { loadRadar(x); }
     return D.draw(view, Date.now() - t0 + 1);
   }
   function answer(path, d) {

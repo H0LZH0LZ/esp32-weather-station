@@ -1,6 +1,6 @@
 // Wetterstation für das LILYGO T-Display-S3 mit Vorhersage von Open-Meteo.
 //
-//   Anzeige, ohne Hardware:  views icons canvas format moon openmeteo settings.h weather.h
+//   Anzeige, ohne Hardware:  views icons canvas format moon openmeteo radar settings.h weather.h
 //   Gerät:                   feed (Abruf)  net (WLAN)  web (Einstellungsseite)  state (Speicher)  log  button
 //
 // Tasks: Anzeige und Tasten in loop() auf Kern 1; WLAN mit Webserver und der Abruf auf Kern 0.
@@ -34,6 +34,11 @@ static void nextBrightness(int current) {
   state::set(P_BRIGHT, next);
 }
 
+static bool hasRadar(const state::Data& d) {
+  const Place& p = d.places.list[d.places.current];
+  return d.places.count && radar::covers(p.lat, p.lon);
+}
+
 static void buttons(uint32_t now, const state::Data& d) {
   ButtonEvent boot = bootButton.poll(now), key = keyButton.poll(now);
   if (dimmed && !active(wakeUntil, now) && (boot != ButtonEvent::None || key != ButtonEvent::None)) {
@@ -50,7 +55,7 @@ static void buttons(uint32_t now, const state::Data& d) {
   }
   if (boot == ButtonEvent::Short) {
     if (active(infoUntil, now)) infoUntil = 0;   // erst die Info schließen
-    else { view = d.set.nextView(view); viewSince = now; }
+    else { view = d.set.nextView(view, hasRadar(d)); viewSince = now; }
   } else if (boot != ButtonEvent::None) {
     net::requestAp();
     infoUntil = (now + INFO_MS) | 1;
@@ -80,11 +85,18 @@ static void draw(Canvas& c, const state::Data& d, uint32_t now) {
   if (active(infoUntil, now) || (wifiHelp && !weather.updated)) {
     renderInfo(c, o, info);
   } else if (weather.updated) {
-    if (!d.set.hasView(view) || (d.set[P_AUTO] && now - viewSince >= d.set[P_AUTO] * 1000u)) {
-      view = d.set.nextView(view);
+    const bool covered = hasRadar(d);
+    // Radar wird übersprungen, wenn der Ort außerhalb liegt
+    if (!d.set.hasView(view) || (view == int(View::Radar) && !covered) || (d.set[P_AUTO] && now - viewSince >= d.set[P_AUTO] * 1000u)) {
+      view = d.set.nextView(view, covered);
       viewSince = now;
     }
-    render(c, View(view), weather, o, utc, now);
+    char radarError[96] = "";
+    RadarInfo radar;
+    radar.covered = covered;
+    radar.error = radarError;
+    if (view == int(View::Radar) && covered) radar.data = feed::radarFor(d.places.list[d.places.current], radarError, sizeof radarError);
+    render(c, View(view), weather, o, utc, now, radar);
   } else if (!info.online) {
     renderMessage(c, o, de ? "Verbinde mit WLAN …" : "Connecting to Wi-Fi …", "");
   } else if (!d.places.count) {

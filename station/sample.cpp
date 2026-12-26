@@ -70,3 +70,44 @@ void sampleWeather(Weather& w, Scene s, bool night) {
   n.code = p.code[0];
   n.day = w.hour[0].day;
 }
+
+void samplePlace(Scene s, float& lat, float& lon) {
+  static const float AT[][2] = {{48.137f, 11.575f}, {50.938f, 6.96f}, {53.551f, 9.993f}, {47.41f, 10.279f}, {47.997f, 7.842f}, {48.567f, 13.432f}};
+  lat = AT[int(s)][0];
+  lon = AT[int(s)][1];
+}
+
+// Weiches Rauschen aus Zufallswerten auf einem Gitter
+static float hash(int x, int y) {
+  uint32_t h = uint32_t(x) * 374761393u + uint32_t(y) * 668265263u;
+  h = (h ^ (h >> 13)) * 1274126177u;
+  return float((h ^ (h >> 16)) & 0xFFFF) / 65535;
+}
+static float noise(float x, float y) {
+  const int xi = int(floorf(x)), yi = int(floorf(y));
+  float u = x - xi, v = y - yi;
+  u = u * u * (3 - 2 * u);
+  v = v * v * (3 - 2 * v);
+  return (hash(xi, yi) * (1 - u) + hash(xi + 1, yi) * u) * (1 - v) + (hash(xi, yi + 1) * (1 - u) + hash(xi + 1, yi + 1) * u) * v;
+}
+
+void sampleRadar(Radar& r, Scene s, bool night, float lat, float lon) {
+  radar::place(r, lat, lon);
+  const int64_t now = sampleTime(night);
+  r.sample = true;
+  r.updated = now;
+  r.frames = Radar::FRAMES;
+  // Schwelle: wie viel Fläche nass ist; Stärke: wie heftig es in den Kernen regnet
+  static const float LIMIT[] = {9, 0.66f, 0.46f, 0.44f, 0.60f, 9}, FORCE[] = {0, 40, 62, 30, 420, 0};
+  static const int SHIFT[] = {0, 0, 111, 740, 740, 0};   // so gewählt, dass es am Ort gerade regnet
+  for (int f = 0; f < r.frames; f++) {
+    r.time[f] = now - now % 300 - 3600 + f * 300;
+    for (int y = 0; y < Radar::H; y++)
+      for (int x = 0; x < Radar::W; x++) {
+        const float px = x - f * 2.6f + 500 + SHIFT[int(s)], py = y + f * 0.7f + 300;      // zieht nach Osten
+        const float v = 0.60f * noise(px / 46, py / 34) + 0.28f * noise(px / 17, py / 13) + 0.12f * noise(px / 5, py / 5);
+        const float over = v - LIMIT[int(s)];
+        r.level[f][y * Radar::W + x] = over <= 0 ? 0 : Radar::levelOf(int(2 + over * over * 14 * FORCE[int(s)]));
+      }
+  }
+}

@@ -2,12 +2,20 @@
 #pragma once
 #include "canvas.h"
 #include "format.h"
+#include "radar.h"
 #include "weather.h"
 
-enum class View : uint8_t { Now, Hours, Days, Sky, Count };
+enum class View : uint8_t { Now, Hours, Days, Sky, Radar, Count };
+
+// Was die Radaransicht zeigt: Daten oder, solange data leer ist, den Grund dafür
+struct RadarInfo {
+  const Radar* data = nullptr;
+  bool         covered = true;       // liegt der Ort im Radarbereich?
+  const char*  error = "";           // leer: wird noch geladen
+};
 
 // nowUtc: aktuelle Zeit (Sekunden), ms: laufende Zeit für die Animation
-void render(Canvas& c, View v, const Weather& w, const Options& o, int64_t nowUtc, uint32_t ms);
+void render(Canvas& c, View v, const Weather& w, const Options& o, int64_t nowUtc, uint32_t ms, const RadarInfo& radar = RadarInfo());
 
 // Hinweis, solange es noch keine Wetterdaten gibt
 void renderMessage(Canvas& c, const Options& o, const char* title, const char* detail);

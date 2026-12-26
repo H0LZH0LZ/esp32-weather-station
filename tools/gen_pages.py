@@ -54,7 +54,7 @@ def main():
 
     display = read("web/display.js").replace("/*WASM*/", base64.b64encode(Path(sys.argv[1]).read_bytes()).decode())
     demo = page.replace("/*MOCK*/", display + read("web/mock-api.js")).replace("<!--DEMOWEATHER-->", DEMO_WEATHER).replace(
-        "<!--DEMO-->", '<p class="demo" data-i="demo"><b>Demo:</b> Das ist die Seite, die dein Board ausliefert. Das Gerät ist simuliert. Ortssuche und echte Werte kommen von Open-Meteo, alles andere bleibt in diesem Browser.</p>')
+        "<!--DEMO-->", '<p class="demo" data-i="demo"><b>Demo:</b> Das ist die Seite, die dein Board ausliefert. Das Gerät ist simuliert. Ortssuche und echte Werte kommen von Open-Meteo, das echte Radar von Bright Sky, alles andere bleibt in diesem Browser.</p>')
     (SITE / "demo").mkdir(parents=True, exist_ok=True)
     (SITE / "demo/index.html").write_text(demo, encoding="utf-8")
     (SITE / "display.js").write_text(display, encoding="utf-8")

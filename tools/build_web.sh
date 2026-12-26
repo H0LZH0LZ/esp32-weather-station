@@ -14,7 +14,7 @@ json=.pio/libdeps/$env/ArduinoJson/src
 rm -rf site
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 ${ZIG:-python3 -m ziglang} c++ -target wasm32-wasi -O2 -std=c++17 -fno-exceptions -fno-rtti -mexec-model=reactor \
-  -Wall -isystem "$json" -Wl,--strip-all -o "$tmp/emu.wasm" emu/emu.cpp station/{canvas,format,icons,moon,openmeteo,sample,views}.cpp
+  -Wall -isystem "$json" -Wl,--strip-all -o "$tmp/emu.wasm" emu/emu.cpp station/{canvas,format,icons,inflate,moon,openmeteo,radar,sample,views}.cpp
 python3 tools/gen_pages.py "$tmp/emu.wasm"
 [ "${1:-}" = --firmware ] || exit 0
 

@@ -160,6 +160,8 @@ button.del{background:var(--card2);color:var(--err);border-color:var(--err)}butt
 <div class="chk"><input type="checkbox" id="vw1"><label for="vw1" data-i="vw1">24 Stunden</label></div>
 <div class="chk"><input type="checkbox" id="vw2"><label for="vw2" data-i="vw2">7 Tage</label></div>
 <div class="chk"><input type="checkbox" id="vw3"><label for="vw3" data-i="vw3">Sonne und Mond</label></div>
+<div class="chk"><input type="checkbox" id="vw4"><label for="vw4" data-i="vw4">Regenradar</label></div>
+<small data-i="h_radar">Radar nur für Deutschland und Umgebung. Für andere Orte wird die Ansicht übersprungen.</small>
 </div>
 <label for="auto" data-i="auto">Automatisch wechseln</label>
 <div class="rng"><input type="range" id="auto"><span class="val" id="v_auto"></span></div>
@@ -230,20 +232,20 @@ button.del{background:var(--card2);color:var(--err);border-color:var(--err)}butt
 </section>
 <div id="msg" role="status"></div>
 </main>
-<footer><a href="https://open-meteo.com/" target="_blank" rel="noopener" data-i="credit">Wetterdaten von Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)<br>© Christian Holz</footer>
+<footer><a href="https://open-meteo.com/" target="_blank" rel="noopener" data-i="credit">Wetterdaten von Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)<br><span data-i="credit2">Radar: <a href="https://www.dwd.de/" target="_blank" rel="noopener">Deutscher Wetterdienst</a> über <a href="https://brightsky.dev/" target="_blank" rel="noopener">Bright Sky</a> (CC BY 4.0, bearbeitet)</span><br>© Christian Holz</footer>
 <script>/*MOCK*/</script>
 <script>
 // Texte: Deutsch steht im HTML, Englisch kommt aus EN (Schlüssel = data-i).
 const EN={title:'Weather Station',appear:'Appearance',secs:'Sections',help:'Help',proj:'Project page ↗',bBoot:'BOOT: next view',bKey:'KEY: next place',h_btn:'Hold as on the board: BOOT shows the Wi-Fi info, KEY changes the brightness.',
 place:'Places',places:'Saved places',q:'Find a place',search:'Search',h_q:'Name or postcode, then tap the match. Up to 8 places. The search runs in this browser and needs internet access.',
-view:'Views',vw0:'Now',vw1:'24 hours',vw2:'7 days',vw3:'Sun and moon',auto:'Switch automatically',
+view:'Views',vw0:'Now',vw1:'24 hours',vw2:'7 days',vw3:'Sun and moon',vw4:'Rain radar',h_radar:'Radar covers Germany and its surroundings only. For other places the view is skipped.',auto:'Switch automatically',
 unit:'Units',fahr:'Temperature',wind:'Wind',h12:'Time',hh0:'24 hours',hh1:'12 hours',
 disp:'Display',theme:'Colours',th0:'Dark',th1:'Light',th2:'Follow the sun',bright:'Brightness',h_bright:'On the board: long-press KEY.',night:'Dim at night',nfrom:'From',nto:'To',nbright:'Brightness at night',h_nbright:'Pressing a button brightens the display for 15 seconds.',flip:'Rotate image by 180°',
 wifi:'Wi-Fi',h_wifi:'Enter your Wi-Fi here to reach this page in your home network at http://weather-station.local.',
 nets:'Saved networks',ssid:'Network name (SSID)',npw:'Password',h_npw:'Leave empty for open networks. Up to 8 networks, the board picks the strongest.',netsave:'Save network and connect',
 appw:'Password of the setup Wi-Fi',save:'Save',h_appw:'8–63 characters, save empty = open. Applies the next time it opens. Forgotten? Long-press BOOT, the display shows it.',
 loading:'Loading …',refresh:'Load weather now',log:'Log',reset:'Reset',defs:'Settings to defaults',h_defs:'Places, Wi-Fi and language stay saved.',wipe:'Erase everything and restart',h_wipe:'Including places and Wi-Fi credentials. The device then opens the setup Wi-Fi “Weather-Station” again.',
-credit:'Weather data by Open-Meteo.com'};
+credit:'Weather data by Open-Meteo.com',credit2:'Radar: <a href="https://www.dwd.de/" target="_blank" rel="noopener">Deutscher Wetterdienst</a> via <a href="https://brightsky.dev/" target="_blank" rel="noopener">Bright Sky</a> (CC BY 4.0, processed)'};
 if(window.DEMO)Object.assign(EN,DEMO_EN);
 const $=id=>document.getElementById(id),doc=document.documentElement;
 let lang='de';
@@ -309,7 +311,7 @@ document.querySelectorAll('[data-k]').forEach(b=>{let t=0;const go=async long=>{
  b.addEventListener('click',()=>{go(t&&Date.now()-t>=700);t=0})});
 if(window.DEMO){const w=()=>{const m=$('dweather').value;$('dtime').hidden=m==='live';demoWeather(m,$('dn1').checked?1:0)};$('dweather').addEventListener('change',w);$('dtime').addEventListener('change',w)}
 // ---- Einstellungen: jedes Bedienelement heißt wie sein Schlüssel in station/settings.h ----
-const RANGES=['auto','bright','nbright'],CHECKS=['night','flip'],HOURS=['nfrom','nto'],SEGS=[...document.querySelectorAll('[data-s]')],VIEWS=[0,1,2,3].map(i=>$('vw'+i));
+const RANGES=['auto','bright','nbright'],CHECKS=['night','flip'],HOURS=['nfrom','nto'],SEGS=[...document.querySelectorAll('[data-s]')],VIEWS=[0,1,2,3,4].map(i=>$('vw'+i));
 HOURS.forEach(k=>{for(let h=0;h<24;h++)$(k).add(new Option('',h))});
 // Zeit bis zum Wechsel in sinnvollen Stufen
 const STEPS=[0,5,10,15,20,30,45,60,90,120],near=v=>STEPS.reduce((b,s,i)=>Math.abs(s-v)<Math.abs(STEPS[b]-v)?i:b,0);

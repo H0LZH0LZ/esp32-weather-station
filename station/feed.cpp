@@ -2,6 +2,8 @@
 #include <Arduino.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
+#include <new>
+#include <utility>
 #include "certs.h"
 #include "config.h"
 #include "log.h"
@@ -23,6 +25,14 @@ struct Slot {
 SemaphoreHandle_t mutex;                   // schützt slots; der Abruf selbst läuft ohne Sperre
 Slot            (*slots)[Places::MAX];     // rund 11 KB, so große Blöcke legt malloc ins PSRAM
 volatile bool     reload = false;
+
+// Radar: der Abruf schreibt ins hintere Bild und tauscht dann, die Anzeige liest das vordere. Je 1 MB im PSRAM
+Radar*   radarFront = nullptr;
+Radar*   radarBack = nullptr;
+Place    radarPlace;
+char     radarError[96] = "";
+uint32_t radarDue = 0;
+int      radarFailures = 0;
 
 struct Lock {
   Lock() { xSemaphoreTake(mutex, portMAX_DELAY); }
@@ -50,41 +60,94 @@ void sync(const Places& places) {
   }
 }
 
-bool fetch(const Place& place, Weather& w, char* error, size_t size) {
-  char url[720];
-  openmeteo::buildUrl(url, sizeof url, place.lat, place.lon);
+// Lädt url nach body. Rückgabe: HTTP-Status oder <= 0 mit Grund in error
+int download(const char* url, String& body, char* error, size_t size) {
   WiFiClientSecure tls;
   tls.setCACert(ROOT_CA);
   HTTPClient http;
   http.setConnectTimeout(10000);
-  http.setTimeout(10000);
-  if (!http.begin(tls, url)) { strlcpy(error, "Adresse ungültig", size); return false; }
+  http.setTimeout(15000);
+  if (!http.begin(tls, url)) { strlcpy(error, "Adresse ungültig", size); return 0; }
   const int status = http.GET();
-  if (status <= 0) {
+  if (status > 0) {
+    body = http.getString();
+  } else {
     char detail[64] = "";
     tls.lastError(detail, sizeof detail);
     snprintf(error, size, "%s %s", HTTPClient::errorToString(status).c_str(), detail);
-    http.end();
-    return false;
   }
-  const String body = http.getString();
   http.end();
+  return status;
+}
+
+void prefix(int status, char* error, size_t size) {   // Fehlerantworten (400, 429) enthalten JSON mit einer Begründung
+  if (status == 200) return;
+  const String reason = error;
+  snprintf(error, size, "HTTP %d: %s", status, reason.c_str());
+}
+
+bool fetch(const Place& place, Weather& w, char* error, size_t size) {
+  char url[720];
+  openmeteo::buildUrl(url, sizeof url, place.lat, place.lon);
+  String body;
+  const int status = download(url, body, error, size);
+  if (status <= 0) return false;
   strlcpy(w.place, place.name, sizeof w.place);
   if (openmeteo::parse(body.c_str(), body.length(), time(nullptr), w, error, size)) return true;
-  if (status != 200) {                     // auch Fehlerantworten (400, 429) enthalten JSON mit einer Begründung
-    const String reason = error;
-    snprintf(error, size, "HTTP %d: %s", status, reason.c_str());
-  }
+  prefix(status, error, size);
   return false;
+}
+
+// Nur für den angezeigten Ort und nur, wenn die Ansicht eingeschaltet ist
+void updateRadar(const state::Data& d) {
+  if (!d.places.count || !d.set.hasView(int(View::Radar))) return;
+  const Place& p = d.places.list[d.places.current];
+  if (!radar::covers(p.lat, p.lon)) return;
+  if (!radarPlace.at(p.lat, p.lon)) {
+    Lock l;
+    radarPlace = p;
+    radarError[0] = 0;
+    radarDue = millis();
+    radarFailures = 0;
+    if (radarFront) radarFront->updated = 0;
+  }
+  if (int32_t(millis() - radarDue) < 0) return;
+  if (!radarBack) {
+    radarFront = new (std::nothrow) Radar;
+    radarBack = new (std::nothrow) Radar;
+    if (!radarFront || !radarBack) { delete radarFront; delete radarBack; radarFront = radarBack = nullptr; }
+  }
+  char error[96] = "";
+  bool ok = false;
+  if (radarBack) {
+    char url[160];
+    radar::buildUrl(url, sizeof url, p.lat, p.lon);
+    String body;
+    const int status = download(url, body, error, sizeof error);
+    ok = status > 0 && radar::parse(body.c_str(), body.length(), p.lat, p.lon, time(nullptr), *radarBack, error, sizeof error);
+    if (!ok && status > 0) prefix(status, error, sizeof error);
+    if (ok) logbuf::add("Radar geladen: %s, %u KB", p.name, unsigned(body.length() / 1024));
+  } else {
+    strlcpy(error, "zu wenig Speicher", sizeof error);
+  }
+  if (!ok) logbuf::add("Radar für %s: %s", p.name, error);
+  Lock l;
+  if (ok) std::swap(radarFront, radarBack);
+  strlcpy(radarError, error, sizeof radarError);
+  radarDue = millis() + (ok ? RADAR_MS : min(FETCH_MS, RETRY_MS << min(radarFailures, 5)));
+  radarFailures = ok ? 0 : radarFailures + 1;
 }
 
 void run(void*) {
   static Weather w;                        // zu groß für den Stack
   for (;; delay(200)) {
-    const Places places = state::get().places;
+    const state::Data d = state::get();
+    const Places& places = d.places;
+    if (reload) radarDue = millis();
     sync(places);
     if (!net::online()) continue;
     const bool clock = time(nullptr) > 1700000000;   // ohne Uhrzeit lässt sich die Vorhersage nicht einordnen
+    if (clock) updateRadar(d);
     int next = -1;
     Place place;
     {
@@ -129,6 +192,13 @@ State get(const Place& p, Weather& out, char* error, size_t size) {
   if (error && size) strlcpy(error, i < 0 ? "" : (*slots)[i].error, size);
   out = i < 0 ? Weather() : (*slots)[i].weather;
   return i < 0 ? State::Waiting : (*slots)[i].state;
+}
+
+const Radar* radarFor(const Place& p, char* error, size_t size) {
+  Lock l;
+  const bool mine = radarPlace.at(p.lat, p.lon);
+  strlcpy(error, mine ? radarError : "", size);
+  return mine && radarFront && radarFront->updated ? radarFront : nullptr;
 }
 
 void refresh() { reload = true; }

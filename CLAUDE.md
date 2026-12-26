@@ -2,17 +2,17 @@
 
 Wetterstation für das LILYGO T-Display-S3, Fork von sfrechette/weather-micro-station.
 
-**Stand:** Schritt 1 bis 5 aus [`STARTAUFTRAG.md`](STARTAUFTRAG.md) gebaut (Version 0.9.0). Offen bis Version 1.0:
-Bestätigung am Board durch den Nutzer und `bash tests/live.sh` mit einer echten Vorhersage (Open-Meteo lehnte Abfragen aus der
-Cloud-Umgebung mit „Daily API request limit exceeded“ ab). Danach den Hinweis „noch nicht getestet“ in beiden READMEs und
+**Stand:** Alle sechs Schritte aus [`STARTAUFTRAG.md`](STARTAUFTRAG.md) gebaut (Version 0.10.0). Auswertung von Wetter und Radar
+mit echten Antworten geprüft (26.12.2026, `bash tests/live.sh`; Radar bisher nur bei trockenem Wetter). Offen bis Version 1.0:
+**Bestätigung am Board durch den Nutzer.** Danach den Hinweis „noch nicht getestet“ in beiden READMEs und
 `web/project.html` ändern und die alte Vorlage (`src/`, `include/`, `docs/execution_flow.md`, `docs/images/`, `SECURITY_SETUP.md`,
-`generate_callgraph.py`, `tools/trace_functions.h`, Umgebung `lilygo-t-display-s3`) löschen. Schritt 6 (Regenradar) ist offen.
+`generate_callgraph.py`, `tools/trace_functions.h`, Umgebung `lilygo-t-display-s3`) löschen.
 Den Auftrag vor der Arbeit lesen und diesen Stand nach jedem Schritt aktualisieren. Standard-Branch ist `master`,
 nicht `main`; das gilt auch für den automatischen Bau.
 
 ## Aufbau
 - `station/` – neue Firmware (Umgebung `t-display-s3`, Standard). `canvas`, `icons`, `format`, `views`, `moon`,
-  `openmeteo`, `sample`, `settings.h`, `rle.h` und `weather.h` kennen weder Arduino noch Display; nur `main.cpp`, `feed.*`, `net.*`, `web.*`, `state.*`, `log.*`, `button.*`, `board.h` und `lgfx_config.h` tun das.
+  `openmeteo`, `radar`, `inflate`, `map_data.h`, `sample`, `settings.h`, `rle.h` und `weather.h` kennen weder Arduino noch Display; nur `main.cpp`, `feed.*`, `net.*`, `web.*`, `state.*`, `log.*`, `button.*`, `board.h` und `lgfx_config.h` tun das.
 - `web/index.html` (Einstellungsseite), `web/mock-api.js` (simuliertes Gerät), `web/project.html` (Projektseite),
   `web/display.js` und `emu/emu.cpp` (Anzeige als WebAssembly). Schnittstelle des Geräts: `station/web.h`.
   Danach immer `bash tools/build_web.sh`: erzeugt `station/webpage.h` (committen, der automatische Bau prüft das) und `site/`
@@ -23,7 +23,7 @@ nicht `main`; das gilt auch für den automatischen Bau.
 - `src/`, `include/` – unveränderte Vorlage (Umgebung `lilygo-t-display-s3`, braucht `include/secrets.h`). Löschen, sobald
   die neue Firmware am Board bestätigt ist.
 - `bash tests/run.sh` – Tests am PC, finden auch überlappende und hinausragende Texte.
-  `bash tests/live.sh` prüft die Auswertung mit einer echten Antwort. `tests/data/` enthält eine nachgebaute.
+  `bash tests/live.sh` prüft die Auswertung mit einer echten Antwort. `tests/data/` enthält nachgebaute (`tests/make_radar.py`).
 - `node tests/test_web.js [Bilderordner]` – Projektseite, Demo und Einstellungsseite in Chromium: Handy/Desktop, hell/dunkel, beide Sprachen.
 - `python3 tools/make_preview.py` – Bilder und GIF in `docs/img/`. `python3 tools/make_fonts.py` – Schriften neu erzeugen.
 
@@ -46,6 +46,12 @@ nicht `main`; das gilt auch für den automatischen Bau.
   Quelle, unter 10 000 Abfragen am Tag, CORS erlaubt (Abfragen aus der Demo also möglich).
   Der Link muss überall stehen, wo die Daten erscheinen: Weboberfläche, Projektseite, Demo und READMEs (Schritt 4 und 5).
 - Es werden 49 Stunden geladen, die Ansicht zeigt 24 ab jetzt. So bleibt sie auch bei einer Störung gefüllt.
+- **Regenradar: Bright Sky** (Radarkomposit RV des Deutschen Wetterdienstes, CC BY 4.0, ohne Schlüssel, laut Anbieter frei für alle
+  Zwecke, CORS erlaubt). RainViewer schied aus: nur persönliche und Bildungsnutzung, keine Vorhersage mehr. Nur Deutschland und
+  Umgebung; für andere Orte wird die Ansicht übersprungen. 1 Pixel = 1 km, Abruf alle 10 Minuten nur für den angezeigten Ort.
+  Zwei Radarbilder zu je 1 MB im PSRAM (`feed.cpp`): eins wird gezeigt, eins geladen. Einzelne Pixel gelten als Störechos.
+- Karte aus Natural Earth (gemeinfrei): `python3 tools/make_map.py` erzeugt `station/map_data.h`.
+- ArduinoJson legt gleiche Texte nur einmal ab: Zeichenketten aus einem `JsonDocument` nie an Ort und Stelle verändern.
 - Mondphase wird auf dem Gerät berechnet, sie fehlt in den Wetterdaten. Sichel wie auf der Nordhalbkugel.
 - Sommerzeit: Open-Meteo liefert einen festen Versatz je Antwort. Stunden hinter einer Umstellung sind bis zum
   nächsten Abruf nach der Umstellung um eine Stunde verschoben beschriftet.

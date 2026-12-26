@@ -2,10 +2,10 @@
 
 🇩🇪 [Deutsch](README.md) · 🇬🇧 **English**
 
-Current weather and forecast on the **LILYGO T-Display-S3** (ESP32-S3): four views, up to eight places,
+Current weather and forecast on the **LILYGO T-Display-S3** (ESP32-S3): five views, up to eight places,
 set up in the browser. The data comes from [Open-Meteo](https://open-meteo.com/), no API key and no account needed.
 
-<p align="center"><img src="docs/img/vorschau.gif" width="480" alt="The four views of the weather station"></p>
+<p align="center"><img src="docs/img/vorschau.gif" width="480" alt="The views of the weather station"></p>
 
 **Project page** with demo and browser install: <https://h0lzh0lz.github.io/esp32-weather-station/?lang=en>
 
@@ -14,6 +14,8 @@ set up in the browser. The data comes from [Open-Meteo](https://open-meteo.com/)
 | <img src="docs/img/jetzt-en.png" width="320" alt="Now"> | <img src="docs/img/24-stunden-en.png" width="320" alt="24 hours"> |
 | **7 days** | **Sun and moon** |
 | <img src="docs/img/tage-en.png" width="320" alt="7 days"> | <img src="docs/img/sonne-und-mond-en.png" width="320" alt="Sun and moon"> |
+| **Rain radar** (Germany and surroundings) | |
+| <img src="docs/img/regenradar-en.png" width="320" alt="Rain radar"> | |
 
 All pictures show sample weather, drawn by the firmware's own code.
 
@@ -61,7 +63,7 @@ python3 tools/make_preview.py     # pictures of this README
 
 | Path | Content |
 |---|---|
-| `station/` | Firmware: `views`, `icons` weather icons, `canvas` drawing, `openmeteo` parsing, `feed` download, `net` Wi-Fi, `web` interface, `settings.h` settings |
+| `station/` | Firmware: `views`, `icons` weather icons, `canvas` drawing, `openmeteo` and `radar` parsing, `feed` download, `net` Wi-Fi, `web` interface, `settings.h` settings |
 | `web/` | Settings page, simulated device for the demo, project page, ESP Web Tools |
 | `emu/` | connects the display to the pages as WebAssembly |
 | `tests/`, `tools/` | Tests, fonts, pictures, building the pages |
@@ -75,7 +77,9 @@ GitHub Actions checks and builds every push and publishes `master` to the projec
 Stéphane Fréchette (MIT).
 
 - Weather data: [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
-  free for non-commercial use. Place data: [GeoNames](https://www.geonames.org/) (CC BY).
+  free for non-commercial use. 
+  Radar: [Deutscher Wetterdienst](https://www.dwd.de/) via [Bright Sky](https://brightsky.dev/), CC BY 4.0, processed.
+  Map: [Natural Earth](https://www.naturalearthdata.com/) (public domain). Place data: [GeoNames](https://www.geonames.org/) (CC BY).
 - Code from [esp32-DigitalRain-Matrix](https://github.com/H0LZH0LZ/esp32-DigitalRain-Matrix) and
   [esp32-mini-cpu](https://github.com/H0LZH0LZ/esp32-mini-cpu) (both MIT)
 - [LovyanGFX](https://github.com/lovyan03/LovyanGFX) (FreeBSD), [ArduinoJson](https://github.com/bblanchon/ArduinoJson) (MIT),

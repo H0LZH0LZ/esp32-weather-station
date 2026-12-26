@@ -3,6 +3,7 @@
 #include <string.h>
 #include "fonts/fonts.h"
 #include "icons.h"
+#include "map_data.h"
 #include "moon.h"
 
 static constexpr int MARGIN = 10;
@@ -319,7 +320,104 @@ void renderMessage(Canvas& c, const Options& o, const char* title, const char* d
             104, FONT_SMALL, detail, t.muted, RIGHT - MARGIN);
 }
 
-void render(Canvas& c, View v, const Weather& w, const Options& o, int64_t nowUtc, uint32_t ms) {
+// ---------------------------------------------------------------- Regenradar
+
+static void drawMap(Canvas& c, const Theme& t, const Radar& r, int top) {
+  const int dx = -r.left, dy = top - r.top, bottom = top + Radar::H;
+  for (const MapLine& l : MAP_LINES) {
+    if (l.x1 + dx < 0 || l.x0 + dx >= Canvas::W || l.y1 + dy < top || l.y0 + dy >= bottom) continue;
+    for (int i = l.first; i + 1 < l.first + l.count; i++) {
+      const float x0 = MAP_POINTS[i][0] + dx + 0.5f, y0 = MAP_POINTS[i][1] + dy + 0.5f;
+      const float x1 = MAP_POINTS[i + 1][0] + dx + 0.5f, y1 = MAP_POINTS[i + 1][1] + dy + 0.5f;
+      if (fmaxf(x0, x1) < 0 || fminf(x0, x1) >= Canvas::W || fmaxf(y0, y1) < top || fminf(y0, y1) >= bottom) continue;
+      c.line(x0, y0, x1, y1, 1, l.border ? t.border : t.land, l.border ? 0.9f : 0.8f);
+    }
+  }
+}
+
+// Die größten Städte, die ohne Überlappung Platz haben, höchstens sechs
+static void drawCities(Canvas& c, const Theme& t, const Radar& r, const Options& o, int top) {
+  struct Rect { int x, y, w, h; } used[8] = {{Radar::W / 2 - 12, top + Radar::H / 2 - 12, 24, 24}};   // Mitte frei lassen
+  int n = 1;
+  for (const MapCity& m : MAP_CITIES) {
+    if (n == 7) return;
+    const int x = m.x - r.left, y = m.y - r.top + top;
+    const char* name = o.lang == Lang::De ? m.de : m.en;
+    const int tw = textWidth(FONT_SMALL, name);
+    const Rect box = {x - tw / 2 - 2, y - 17, tw + 4, 21};   // Name über dem Punkt
+    if (box.x < 4 || box.x + box.w > Canvas::W - 4 || box.y < top + 1 || y > top + Radar::H - 4) continue;
+    bool free = true;
+    for (int i = 0; i < n; i++)
+      free &= box.x >= used[i].x + used[i].w || used[i].x >= box.x + box.w || box.y >= used[i].y + used[i].h || used[i].y >= box.y + box.h;
+    if (!free) continue;
+    used[n++] = box;
+    c.disc(x + 0.5f, y + 0.5f, 2.6f, t.bg);
+    c.disc(x + 0.5f, y + 0.5f, 1.6f, t.text);
+    // Rand in Hintergrundfarbe, damit der Name auch über starkem Regen lesbar bleibt
+    TextLog* const log = c.log;
+    c.log = nullptr;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) if (i || j) c.text(x + i, y - 5 + j, FONT_SMALL, name, t.bg, Align::Center);
+    c.log = log;
+    c.text(x, y - 5, FONT_SMALL, name, t.text, Align::Center);
+  }
+}
+
+// "Regen ab 14:50", "Regen bis 15:20" … für den Ort in der Mitte
+static void rainOutlook(char* out, size_t n, const Radar& r, int now, const Weather& w, const Options& o) {
+  char clock[16];
+  const bool wet = r.here(now) > 0;
+  int change = -1;
+  for (int i = now + 1; i < r.frames && change < 0; i++) if ((r.here(i) > 0) != wet) change = i;
+  if (change >= 0) fmtTime(clock, sizeof clock, r.time[change] + w.utcOffset, o);
+  if (change >= 0) snprintf(out, n, wet ? tr(o, "Regen bis %s", "Rain until %s") : tr(o, "Regen ab %s", "Rain from %s"), clock);
+  else snprintf(out, n, "%s", wet ? tr(o, "Regen hält an", "Rain continues") : tr(o, "Kein Regen in Sicht", "No rain in sight"));
+}
+
+static void viewRadar(Canvas& c, const Theme& t, const Weather& w, const Options& o, int64_t nowUtc, uint32_t ms, const RadarInfo& info) {
+  static constexpr int TOP = 25, BASE = 163, BAR_X = 62, BAR_W = 100, STEP_MS = 300, HOLD_MS = 1500;
+  const Radar* r = info.data;
+  const int now = r ? r->nowFrame(nowUtc) : -1;
+  if (now < 0) {
+    const char* text = !info.covered ? tr(o, "Kein Radar für diesen Ort", "No radar for this place")
+                     : *info.error ? tr(o, "Radar nicht erreichbar", "Radar unavailable") : tr(o, "Lade Radar …", "Loading radar …");
+    const char* detail = !info.covered ? tr(o, "nur Deutschland und Umgebung", "Germany and surroundings only") : info.error;
+    c.text(Canvas::W / 2, 88, FONT_TEXT, text, t.text, Align::Center);
+    const int dw = textWidth(FONT_SMALL, detail), room = RIGHT - MARGIN;
+    if (*detail) c.textFit(dw > room ? MARGIN : (Canvas::W - dw) / 2, 110, FONT_SMALL, detail, t.muted, room);
+    return;
+  }
+  const int phase = int(ms % uint32_t(r->frames * STEP_MS + HOLD_MS)) / STEP_MS;
+  const int f = phase < r->frames ? phase : r->frames - 1;
+
+  const uint8_t* level = r->level[f];
+  for (int y = 0; y < Radar::H; y++)
+    for (int x = 0; x < Radar::W; x++)
+      if (const int v = *level++) c.blend(x, y + TOP, t.rainLevel[v - 1], 1);
+  drawMap(c, t, *r, TOP);
+  c.rect(0, 0, Canvas::W, TOP, t.bg);                        // überstehende Linien abdecken
+  c.rect(0, TOP + Radar::H, Canvas::W, Canvas::H - TOP - Radar::H, t.bg);
+  const float cx = Radar::W / 2 + 0.5f, cy = TOP + Radar::H / 2 + 0.5f;
+  c.disc(cx, cy, 7, t.bg);
+  c.disc(cx, cy, 5.4f, t.temp);
+  c.disc(cx, cy, 2, t.bg);
+  drawCities(c, t, *r, o, TOP);
+
+  // Zeitleiste: links Vergangenheit, rechts vom Strich Vorhersage
+  char buf[40];
+  fmtTime(buf, sizeof buf, r->time[f] + w.utcOffset, o);
+  if (char* space = strchr(buf, ' ')) *space = 0;
+  c.text(MARGIN, BASE, FONT_TEXT, buf, f > now ? t.temp : t.text);
+  const float part = float(BAR_W) / fmaxf(1, r->frames - 1), at = BAR_X + f * part, line = BAR_X + now * part;
+  c.roundRect(BAR_X, BASE - 7, BAR_W, 4, 2, t.line);
+  c.roundRect(BAR_X, BASE - 7, fmaxf(4, fminf(at, line) - BAR_X), 4, 2, t.muted);
+  if (at > line) c.roundRect(line, BASE - 7, at - line, 4, 0, t.temp);
+  c.rect(int(line), BASE - 11, 2, 12, t.text);
+  c.disc(at, BASE - 5, 4, f > now ? t.temp : t.text);
+  rainOutlook(buf, sizeof buf, *r, now, w, o);
+  c.text(RIGHT, BASE, FONT_SMALL, buf, t.text, Align::Right);
+}
+
+void render(Canvas& c, View v, const Weather& w, const Options& o, int64_t nowUtc, uint32_t ms, const RadarInfo& radar) {
   const Theme& t = theme(o.light);
   c.clear(t.bg);
   switch (v) {
@@ -334,6 +432,10 @@ void render(Canvas& c, View v, const Weather& w, const Options& o, int64_t nowUt
     case View::Sky:
       header(c, t, w, o, nowUtc, nullptr);                    // erklärt sich selbst, der Ortsname braucht den Platz
       viewSky(c, t, w, o, nowUtc);
+      break;
+    case View::Radar:
+      viewRadar(c, t, w, o, nowUtc, ms, radar);
+      header(c, t, w, o, nowUtc, "Radar");
       break;
     default:
       header(c, t, w, o, nowUtc, nullptr);
@@ -375,5 +477,5 @@ void renderInfo(Canvas& c, const Options& o, const NetInfo& n) {
   } else if (n.known) {
     c.text(MARGIN, y, FONT_SMALL, tr(o, "Kein gespeichertes WLAN in Reichweite", "No saved Wi-Fi in range"), t.muted);
   }
-  if (y < 158) c.text(MARGIN, 163, FONT_SMALL, tr(o, "Wetterdaten: Open-Meteo.com, CC BY 4.0", "Weather data: Open-Meteo.com, CC BY 4.0"), t.muted);
+  if (y < 158) c.text(MARGIN, 163, FONT_SMALL, tr(o, "Wetter: Open-Meteo.com, Radar: DWD (CC BY 4.0)", "Weather: Open-Meteo.com, radar: DWD (CC BY 4.0)"), t.muted);
 }

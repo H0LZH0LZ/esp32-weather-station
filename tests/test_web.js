@@ -4,7 +4,7 @@ const { chromium } = require('playwright'), http = require('http'), fs = require
 const root = path.join(__dirname, '../site'), out = process.argv[2];
 let bad = 0, n = 0;
 const check = (ok, what) => { n++; if (!ok) { bad++; console.log('FEHLER: ' + what); } };
-const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 49.35009, longitude: 8.13886, country: 'Deutschland', admin1: 'Rheinland-Pfalz' }, { name: 'Neustadt <b>', latitude: 50.1, longitude: 9.1, country: 'Deutschland' }] };
+const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 55.758, longitude: 2.4437, country: 'Deutschland', admin1: 'Rheinland-Pfalz' }, { name: 'Neustadt <b>', latitude: 50.1, longitude: 9.1, country: 'Deutschland' }] };
 
 (async () => {
   const server = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]), f = path.join(root, path.normalize(u.endsWith('/') ? u + 'index.html' : u));
@@ -18,6 +18,7 @@ const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 49.350
     page.on('dialog', d => d.accept());
     await ctx.route('https://geocoding-api.open-meteo.com/**', r => block ? r.abort() : r.fulfill({ json: r.request().url().includes('nix') ? {} : HITS }));
     await ctx.route('https://api.open-meteo.com/**', r => { page.forecasts++; return r.fulfill(limit ? { status: 429, json: { error: true, reason: 'Daily API request limit exceeded. Please try again tomorrow.' } } : { path: path.join(__dirname, 'data/openmeteo-nachgebaut.json'), contentType: 'application/json' }); });
+    await ctx.route('https://api.brightsky.dev/**', r => { page.radars = (page.radars || 0) + 1; return r.fulfill({ path: path.join(__dirname, 'data/radar-rand.json'), contentType: 'application/json' }); });
     if (time) await page.clock.setFixedTime(time);
     await page.goto(url + 'demo/' + query);
     await page.waitForFunction(() => document.querySelectorAll('#places .cur').length && document.querySelectorAll('#status .srow').length > 5 && live);
@@ -52,9 +53,9 @@ const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 49.350
   await p.selectOption('#nfrom', '23'); check(await value('nfrom') === 23, 'Nacht ab 23 Uhr');
   await p.locator('#auto').fill('3'); await waits(() => document.querySelector('#v_auto').textContent === '15 s', 'Wechsel alle 15 s'); check(await value('auto') === 15, 'Stufe gespeichert');
   await p.uncheck('#night'); await waits(() => document.querySelector('#nightbox').hidden, 'Nachtfelder ausgeblendet');
-  for (const i of [0, 1, 2]) await p.uncheck('#vw' + i);
+  for (const i of [0, 1, 2, 4]) await p.uncheck('#vw' + i);
   await p.click('#vw3'); check(await value('views') === 8 && await p.isChecked('#vw3'), 'letzte Ansicht bleibt');
-  await p.click('#defBtn'); await waits(() => cfg.p.views[0] === 15 && cfg.p.fahr[0] === 0, 'Standard');
+  await p.click('#defBtn'); await waits(() => cfg.p.views[0] === 31 && cfg.p.fahr[0] === 0, 'Standard');
   await p.waitForTimeout(300);
   const before = await picture(); await p.click('[data-k=boot]'); await p.waitForTimeout(400); check(before !== await picture(), 'BOOT wechselt die Ansicht');
   await p.click('[data-k=key]'); await waits(() => /Hamburg · wird angezeigt/.test(document.querySelector('#places').textContent), 'KEY wechselt den Ort');
@@ -83,6 +84,9 @@ const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 49.350
   await lw(() => /Wetter geladen: Neustadt an der Weinstraße/.test(document.querySelector('#log').textContent) || (loadLog(), false), 'gesuchter Ort mit echten Werten');
   check(await l.inputValue('#dweather') === 'live' && !await l.isVisible('#dtime') && l.forecasts === 1, 'Demo auf echte Werte umgeschaltet');
   await l.waitForTimeout(400); if (out) await l.locator('#lcd').screenshot({ path: path.join(out, 'echt.png') });
+  for (let i = 0; i < 4; i++) { check(!l.radars, 'Radar erst laden, wenn die Ansicht offen ist'); await l.click('[data-k=boot]'); await l.waitForTimeout(250); }
+  await lw(() => /Radar geladen: Neustadt/.test(document.querySelector('#log').textContent) || (loadLog(), false), 'echtes Radar geladen');
+  await l.waitForTimeout(300); check(l.radars === 1, 'Radar nur einmal geladen'); if (out) await l.locator('#lcd').screenshot({ path: path.join(out, 'radar.png') });
   const shotNow = () => l.evaluate(() => { let h = 0; for (const v of px) h = (h * 31 + v) | 0; return h; }), was = await shotNow();
   await l.selectOption('#dweather', '3'); await l.click('label[for=dn1]'); await l.waitForTimeout(400); check(was !== await shotNow(), 'Beispielwetter umgeschaltet');
   check(!l.errors.length, 'echte Werte: ' + l.errors);

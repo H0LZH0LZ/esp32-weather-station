@@ -144,6 +144,7 @@ h2.coll::after{content:"";margin-left:auto;margin-right:12px;width:8px;height:8p
 .demobtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-top:8px;padding:8px 18px;border-radius:var(--rad);background:var(--acc);color:var(--accfg);font-weight:600;text-decoration:none}
 .demobtn:hover{filter:brightness(1.1)}
 .shows canvas{padding:7px}
+@media (min-width:641px){.shows .wide{grid-column:1/-1;width:calc(50% - 10px);justify-self:center}}
 .pick{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 0 14px}
 .pick button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:var(--rad);background:var(--card2);font-size:15px;cursor:pointer}
 .pick button:hover{background:var(--hov)}.pick button[aria-pressed=true]{background:var(--acc);color:var(--accfg);font-weight:600}
@@ -281,8 +282,8 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
   <section class="intro">
    <div class="hero">
     <p class="ht"><span data-l="de">Wetter und Vorhersage auf dem kleinen Display</span><span data-l="en">Weather and forecast on a small display</span></p>
-    <p data-l="de">Eine Wetterstation für das LILYGO T-Display-S3: vier Ansichten, bis zu acht Orte, eingerichtet im Browser. Ohne API-Schlüssel, ohne Konto.</p>
-    <p data-l="en">A weather station for the LILYGO T-Display-S3: four views, up to eight places, set up in the browser. No API key, no account.</p>
+    <p data-l="de">Eine Wetterstation für das LILYGO T-Display-S3: fünf Ansichten, bis zu acht Orte, eingerichtet im Browser. Ohne API-Schlüssel, ohne Konto.</p>
+    <p data-l="en">A weather station for the LILYGO T-Display-S3: five views, up to eight places, set up in the browser. No API key, no account.</p>
     <div class="shows">
      <figure><canvas class="lcd" width="320" height="170" role="img" aria-label="Jetzt / Now"></canvas>
       <figcaption data-l="de"><b>Jetzt</b>Alles Wichtige auf einen Blick</figcaption><figcaption data-l="en"><b>Now</b>Everything important at a glance</figcaption></figure>
@@ -292,6 +293,8 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
       <figcaption data-l="de"><b>7 Tage</b>Ein Balken je Tag, gleiche Skala</figcaption><figcaption data-l="en"><b>7 days</b>One bar per day, same scale</figcaption></figure>
      <figure><canvas class="lcd" width="320" height="170" role="img" aria-label="Sonne und Mond / Sun and moon"></canvas>
       <figcaption data-l="de"><b>Sonne und Mond</b>Tageslänge und Mondphase</figcaption><figcaption data-l="en"><b>Sun and moon</b>Length of day and moon phase</figcaption></figure>
+     <figure class="wide"><canvas class="lcd" width="320" height="170" role="img" aria-label="Regenradar / Rain radar"></canvas>
+      <figcaption data-l="de"><b>Regenradar</b>Eine Stunde zurück und eine voraus</figcaption><figcaption data-l="en"><b>Rain radar</b>One hour back and one ahead</figcaption></figure>
     </div>
     <div class="pick" id="pick" role="group" aria-label="Beispielwetter / Sample weather">
      <button type="button" data-s="0" aria-pressed="false"><span data-l="de">Sonne</span><span data-l="en">Sun</span></button>
@@ -333,6 +336,7 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
 <tr><td data-th="Ansicht">24 Stunden</td><td data-th="Inhalt">Temperaturkurve, darunter Regen je Stunde</td></tr>
 <tr><td data-th="Ansicht">7 Tage</td><td data-th="Inhalt">Wetter, Regenmenge, Tiefst- und Höchstwert mit gemeinsamer Skala</td></tr>
 <tr><td data-th="Ansicht">Sonne und Mond</td><td data-th="Inhalt">Sonnenbahn, Auf- und Untergang, Tageslänge, Mondphase</td></tr>
+<tr><td data-th="Ansicht">Regenradar</td><td data-th="Inhalt">Regen im Umkreis auf einer Karte, eine Stunde zurück bis eine Stunde voraus, dazu „Regen ab …“ für deinen Ort. Nur Deutschland und Umgebung</td></tr>
 </tbody></table></div>
 <p>Die Wettersymbole sind dezent animiert. Fällt das Internet aus, bleiben die letzten Werte stehen und die Kopfzeile zeigt ihr Alter.</p>
    </div>
@@ -343,6 +347,7 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
 <tr><td data-th="View">24 hours</td><td data-th="Content">Temperature curve with hourly rain below</td></tr>
 <tr><td data-th="View">7 days</td><td data-th="Content">Weather, amount of rain, low and high on a shared scale</td></tr>
 <tr><td data-th="View">Sun and moon</td><td data-th="Content">Path of the sun, sunrise and sunset, length of day, moon phase</td></tr>
+<tr><td data-th="View">Rain radar</td><td data-th="Content">Rain nearby on a map, one hour back to one hour ahead, plus “Rain from …” for your place. Germany and surroundings only</td></tr>
 </tbody></table></div>
 <p>The weather icons are gently animated. If the internet fails, the last values stay on screen and the header shows their age.</p>
    </div>
@@ -466,7 +471,8 @@ pio run -t upload</code></pre>
 <ul><li><b>Ein Zeichencode für alles:</b> Die Anzeige entsteht in einem Bildspeicher und weiß nichts vom Display. Darum läuft auf dem Board, in den Tests am PC und auf dieser Seite (als WebAssembly) derselbe Code.</li>
 <li><b>Flüssig trotz Abruf:</b> WLAN, Webserver und Abruf laufen getrennt von der Anzeige auf dem zweiten Prozessorkern.</li>
 <li><b>Wetterdaten:</b> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, alle 15 Minuten für jeden gespeicherten Ort, verschlüsselt und mit geprüftem Zertifikat. Bei Fehlern wächst der Abstand bis zum nächsten Versuch von 30 Sekunden auf 15 Minuten.</li>
-<li><b>Datenschutz:</b> Das Gerät schickt nur Koordinaten an Open-Meteo und fragt die Uhrzeit bei <code>pool.ntp.org</code> und <code>time.google.com</code> ab. Die Ortssuche läuft in deinem Browser.</li>
+<li><b>Regenradar:</b> Daten des <a href="https://www.dwd.de/" target="_blank" rel="noopener">Deutscher Wetterdienst</a> über <a href="https://brightsky.dev/" target="_blank" rel="noopener">Bright Sky</a>, alle 10 Minuten für den angezeigten Ort, nur wenn die Ansicht eingeschaltet ist.</li>
+<li><b>Datenschutz:</b> Das Gerät schickt nur Koordinaten an Open-Meteo und den Kartenausschnitt an Bright Sky und fragt die Uhrzeit bei <code>pool.ntp.org</code> und <code>time.google.com</code> ab. Die Ortssuche läuft in deinem Browser.</li>
 <li><b>Mondphase:</b> auf dem Gerät berechnet.</li></ul>
 <h3>Selbst bauen</h3>
 <pre><code>pio run -t upload               # Firmware
@@ -478,7 +484,8 @@ node tests/test_web.js          # Seiten in Chromium prüfen</code></pre>
 <ul><li><b>One drawing code for everything:</b> the picture is drawn into a frame buffer that knows nothing about the display. So the board, the tests on a PC and this page (as WebAssembly) all run the same code.</li>
 <li><b>Smooth while loading:</b> Wi-Fi, web server and downloads run apart from the display on the second processor core.</li>
 <li><b>Weather data:</b> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, every 15 minutes for each saved place, encrypted and with a verified certificate. After errors the wait before the next attempt grows from 30 seconds to 15 minutes.</li>
-<li><b>Privacy:</b> the device only sends coordinates to Open-Meteo and gets the time from <code>pool.ntp.org</code> and <code>time.google.com</code>. The place search runs in your browser.</li>
+<li><b>Rain radar:</b> data from <a href="https://www.dwd.de/" target="_blank" rel="noopener">Deutscher Wetterdienst</a> via <a href="https://brightsky.dev/" target="_blank" rel="noopener">Bright Sky</a>, every 10 minutes for the place shown, only while the view is switched on.</li>
+<li><b>Privacy:</b> the device only sends coordinates to Open-Meteo and the map section to Bright Sky, and gets the time from <code>pool.ntp.org</code> and <code>time.google.com</code>. The place search runs in your browser.</li>
 <li><b>Moon phase:</b> calculated on the device.</li></ul>
 <h3>Build it yourself</h3>
 <pre><code>pio run -t upload               # firmware
@@ -527,6 +534,9 @@ node tests/test_web.js          # check the pages in Chromium</code></pre>
 <tr><td data-th="Baustein / Component"><a href="https://github.com/sfrechette/weather-micro-station" target="_blank" rel="noopener">Weather Micro Station</a></td><td data-th="Wofür / Purpose"><span data-l="de">Vorlage</span><span data-l="en">Original project</span></td><td data-th="Lizenz / License">MIT</td></tr>
 <tr><td data-th="Baustein / Component"><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></td><td data-th="Wofür / Purpose"><span data-l="de">Wetterdaten und Ortssuche, kostenlos für nichtkommerzielle Nutzung</span><span data-l="en">Weather data and place search, free for non-commercial use</span></td><td data-th="Lizenz / License"><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></td></tr>
 <tr><td data-th="Baustein / Component"><a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a></td><td data-th="Wofür / Purpose"><span data-l="de">Ortsdaten der Suche (über Open-Meteo)</span><span data-l="en">Place data of the search (via Open-Meteo)</span></td><td data-th="Lizenz / License">CC BY</td></tr>
+<tr><td data-th="Baustein / Component"><a href="https://www.dwd.de/" target="_blank" rel="noopener">Deutscher Wetterdienst</a></td><td data-th="Wofür / Purpose"><span data-l="de">Radardaten, bearbeitet</span><span data-l="en">Radar data, processed</span></td><td data-th="Lizenz / License">CC BY 4.0</td></tr>
+<tr><td data-th="Baustein / Component"><a href="https://brightsky.dev/" target="_blank" rel="noopener">Bright Sky</a></td><td data-th="Wofür / Purpose"><span data-l="de">Schnittstelle zu den Radardaten</span><span data-l="en">Interface to the radar data</span></td><td data-th="Lizenz / License">MIT</td></tr>
+<tr><td data-th="Baustein / Component"><a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a></td><td data-th="Wofür / Purpose"><span data-l="de">Grenzen und Städte der Karte</span><span data-l="en">Borders and cities of the map</span></td><td data-th="Lizenz / License"><span data-l="de">gemeinfrei</span><span data-l="en">public domain</span></td></tr>
 <tr><td data-th="Baustein / Component"><a href="https://github.com/H0LZH0LZ/esp32-DigitalRain-Matrix" target="_blank" rel="noopener">Formelregen</a></td><td data-th="Wofür / Purpose"><span data-l="de">WLAN-Verwaltung, Tasten, Gerüst der Seiten</span><span data-l="en">Wi-Fi handling, buttons, page framework</span></td><td data-th="Lizenz / License">MIT</td></tr>
 <tr><td data-th="Baustein / Component"><a href="https://github.com/H0LZH0LZ/esp32-mini-cpu" target="_blank" rel="noopener">ESP32 Mini CPU</a></td><td data-th="Wofür / Purpose"><span data-l="de">Automatischer Bau, deutsche Installation</span><span data-l="en">Automatic build, German installer</span></td><td data-th="Lizenz / License">MIT</td></tr>
 <tr><td data-th="Baustein / Component"><a href="https://github.com/lovyan03/LovyanGFX" target="_blank" rel="noopener">LovyanGFX</a></td><td data-th="Wofür / Purpose"><span data-l="de">Ansteuerung des Displays</span><span data-l="en">Display driver</span></td><td data-th="Lizenz / License">FreeBSD</td></tr>
@@ -542,7 +552,7 @@ node tests/test_web.js          # check the pages in Chromium</code></pre>
 </main>
 
 <div id="shade" aria-hidden="true"></div>
-<footer class="copy"><a href="https://open-meteo.com/" target="_blank" rel="noopener"><span data-l="de">Wetterdaten von Open-Meteo.com</span><span data-l="en">Weather data by Open-Meteo.com</span></a> (CC BY 4.0) · © Christian Holz</footer>
+<footer class="copy"><a href="https://open-meteo.com/" target="_blank" rel="noopener"><span data-l="de">Wetterdaten von Open-Meteo.com</span><span data-l="en">Weather data by Open-Meteo.com</span></a> (CC BY 4.0) · Radar: Deutscher Wetterdienst (CC BY 4.0) · © Christian Holz</footer>
 
 <script type="module" src="ewt/install-button.js"></script>
 <script src="display.js?v=0"></script>
@@ -788,7 +798,8 @@ window.addEventListener('afterprint', function () {
   function update() {
     if (!running) { return; }
     D.set('lang', lang() === 'en' ? 1 : 0);
-    D.scene(scene, night, ['München', 'Köln', 'Hamburg', 'Oberstdorf', 'Freiburg', 'Passau'][scene]);
+    var p = [['München', 48.137, 11.575], ['Köln', 50.938, 6.96], ['Hamburg', 53.551, 9.993], ['Oberstdorf', 47.41, 10.279], ['Freiburg', 47.997, 7.842], ['Passau', 48.567, 13.432]][scene];
+    D.scene(scene, night, p[0], p[1], p[2]);
     draw(true);
   }
   onLang.push(function () {

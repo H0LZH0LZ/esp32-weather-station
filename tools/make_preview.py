@@ -13,7 +13,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 W, H = 320, 170
-NOW, HOURS, DAYS, SKY = range(4)
+NOW, HOURS, DAYS, SKY, RADAR = range(5)
 SCENES = ["sonne", "wolken", "regen", "schnee", "gewitter", "nebel"]
 
 
@@ -43,17 +43,17 @@ def main():
     img = ROOT / "docs/img"
     with tempfile.TemporaryDirectory() as tmp:
         exe = str(Path(tmp, "preview"))
-        subprocess.run([os.environ.get("CXX", "g++"), "-std=c++17", "-O2", "-o", exe, ROOT / "tools/preview.cpp",
-                        *(ROOT / f"station/{f}.cpp" for f in ("canvas", "format", "icons", "moon", "sample", "views"))], check=True)
-        for view, name in ((NOW, "jetzt"), (HOURS, "24-stunden"), (DAYS, "tage"), (SKY, "sonne-und-mond")):
+        subprocess.run([os.environ.get("CXX", "g++"), "-std=c++17", "-O2", f"-isystem{ROOT}/.pio/libdeps/t-display-s3/ArduinoJson/src", "-o", exe, ROOT / "tools/preview.cpp",
+                        *(ROOT / f"station/{f}.cpp" for f in ("canvas", "format", "icons", "inflate", "moon", "radar", "sample", "views"))], check=True)
+        for view, name in ((NOW, "jetzt"), (HOURS, "24-stunden"), (DAYS, "tage"), (SKY, "sonne-und-mond"), (RADAR, "regenradar")):
             for en in (0, 1):
                 sheet(frames(exe, view, 2, en=en), 1, 2, 0).save(img / f"{name}{'-en' if en else ''}.png", optimize=True)
             shots = [f for s in range(6) for f in frames(exe, view, s)]
             shots += frames(exe, view, 0, night=1) + frames(exe, view, 1, night=1)
             shots += frames(exe, view, 0, light=1) + frames(exe, view, 2, light=1, en=1)
             sheet(shots, 2, 2).save(img / f"{name}-alle.png", optimize=True)
-        # GIF: die vier Ansichten nacheinander, dann noch einmal mit anderem Wetter
-        seq = [f for scene in (2, 0) for view in (NOW, HOURS, DAYS, SKY) for f in frames(exe, view, scene, n=25, ms=100)]
+        # GIF: die Ansichten nacheinander, dann noch einmal mit anderem Wetter
+        seq = [f for scene in (2, 0) for view in (NOW, HOURS, DAYS, SKY, RADAR) for f in frames(exe, view, scene, n=25, ms=100)]
         seq = [f.resize((W * 2, H * 2), Image.NEAREST) for f in seq]
         pal = sheet([f.resize((W, H)) for f in seq[::25]], 2).quantize(96)
         seq = [f.quantize(palette=pal, dither=Image.Dither.NONE) for f in seq]

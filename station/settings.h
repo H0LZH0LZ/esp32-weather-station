@@ -33,10 +33,13 @@ struct Settings {
     v[p] = int16_t(value < PARAMS[p].min ? PARAMS[p].min : value > PARAMS[p].max ? PARAMS[p].max : value);
   }
   bool hasView(int view) const { return v[P_VIEWS] >> view & 1; }
-  int  nextView(int view) const {
-    for (int i = 1; i <= int(View::Count); i++)
-      if (hasView((view + i) % int(View::Count))) return (view + i) % int(View::Count);
-    return view;
+  // radar: false überspringt die Radaransicht (Ort außerhalb), außer es ist die einzige gewählte
+  int  nextView(int view, bool radar = true) const {
+    for (int i = 1; i <= int(View::Count); i++) {
+      const int n = (view + i) % int(View::Count);
+      if (hasView(n) && (radar || n != int(View::Radar))) return n;
+    }
+    return hasView(view) ? view : int(View::Radar);
   }
   bool nightAt(int hour) const {
     const int a = v[P_NIGHT_FROM], b = v[P_NIGHT_TO];
