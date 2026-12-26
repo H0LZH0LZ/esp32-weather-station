@@ -135,7 +135,16 @@ h2.coll::after{content:"";margin-left:auto;margin-right:12px;width:8px;height:8p
 .hero{padding:24px;border-top:4px solid var(--acc)}
 .hero p{margin:0 0 10px}
 .hero .ht{font-size:26px;font-weight:700;line-height:1.2;text-wrap:balance}
-.shows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px;margin:22px 0 14px}
+.shows{display:flex;max-width:654px;margin:20px auto 0;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;cursor:grab;border-radius:12px}
+.shows::-webkit-scrollbar{display:none}
+.shows.drag{cursor:grabbing;scroll-snap-type:none;user-select:none;-webkit-user-select:none}
+.shows figure{flex:0 0 100%;min-width:0;scroll-snap-align:center;scroll-snap-stop:always}
+.dots{display:flex;align-items:center;justify-content:center;margin:2px 0 12px}
+.dots button{width:44px;height:44px;padding:0;border:0;border-radius:var(--rad);background:transparent;color:var(--mute);font-size:24px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+@media (hover:hover){.dots button:hover{background:var(--hov)}}
+.dots .dot{width:34px}
+.dots .dot::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute);opacity:.35;transition:transform .2s}
+.dots .dot[aria-current=true]::before{background:var(--acc);opacity:1;transform:scale(1.4)}
 .shows figure{margin:0;text-align:center}
 .shows canvas{display:block;width:100%;height:auto;padding:10px;image-rendering:pixelated;background:#0c0c0e;border-radius:12px;box-shadow:inset 0 0 0 1px #2a2a2e}
 .shows figcaption{margin-top:10px;font-size:14px;line-height:1.4;color:var(--mute)}
@@ -144,11 +153,10 @@ h2.coll::after{content:"";margin-left:auto;margin-right:12px;width:8px;height:8p
 .demobtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-top:8px;padding:8px 18px;border-radius:var(--rad);background:var(--acc);color:var(--accfg);font-weight:600;text-decoration:none}
 .demobtn:hover{filter:brightness(1.1)}
 .shows canvas{padding:7px}
-@media (min-width:641px){.shows .wide{grid-column:1/-1;width:calc(50% - 10px);justify-self:center}}
 .pick{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 0 14px}
 .pick button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:var(--rad);background:var(--card2);font-size:15px;cursor:pointer}
 .pick button:hover{background:var(--hov)}.pick button[aria-pressed=true]{background:var(--acc);color:var(--accfg);font-weight:600}
-@media (max-width:640px){.hero{padding:20px 16px}.shows{grid-template-columns:1fr}}
+@media (max-width:640px){.hero{padding:20px 16px}}
 
 /* Kacheln „Links & Dokumente“ */
 section.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;background:none!important;border:0!important;padding:0!important}
@@ -284,7 +292,7 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
     <p class="ht"><span data-l="de">Wetter und Vorhersage auf dem kleinen Display</span><span data-l="en">Weather and forecast on a small display</span></p>
     <p data-l="de">Eine Wetterstation für das LILYGO T-Display-S3: fünf Ansichten, bis zu acht Orte, eingerichtet im Browser. Ohne API-Schlüssel, ohne Konto.</p>
     <p data-l="en">A weather station for the LILYGO T-Display-S3: five views, up to eight places, set up in the browser. No API key, no account.</p>
-    <div class="shows">
+    <div class="shows" id="shows" tabindex="0" role="group" aria-label="Ansichten: wischen oder Pfeiltasten / Views: swipe or arrow keys">
      <figure><canvas class="lcd" width="320" height="170" role="img" aria-label="Jetzt / Now"></canvas>
       <figcaption data-l="de"><b>Jetzt</b>Alles Wichtige auf einen Blick</figcaption><figcaption data-l="en"><b>Now</b>Everything important at a glance</figcaption></figure>
      <figure><canvas class="lcd" width="320" height="170" role="img" aria-label="24 Stunden / 24 hours"></canvas>
@@ -293,9 +301,10 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
       <figcaption data-l="de"><b>7 Tage</b>Ein Balken je Tag, gleiche Skala</figcaption><figcaption data-l="en"><b>7 days</b>One bar per day, same scale</figcaption></figure>
      <figure><canvas class="lcd" width="320" height="170" role="img" aria-label="Sonne und Mond / Sun and moon"></canvas>
       <figcaption data-l="de"><b>Sonne und Mond</b>Tageslänge und Mondphase</figcaption><figcaption data-l="en"><b>Sun and moon</b>Length of day and moon phase</figcaption></figure>
-     <figure class="wide"><canvas class="lcd" width="320" height="170" role="img" aria-label="Regenradar / Rain radar"></canvas>
+     <figure><canvas class="lcd" width="320" height="170" role="img" aria-label="Regenradar / Rain radar"></canvas>
       <figcaption data-l="de"><b>Regenradar</b>Eine Stunde zurück und eine voraus</figcaption><figcaption data-l="en"><b>Rain radar</b>One hour back and one ahead</figcaption></figure>
     </div>
+    <div class="dots" id="dots"><button type="button" id="prev">‹</button><button type="button" id="next">›</button></div>
     <div class="pick" id="pick" role="group" aria-label="Beispielwetter / Sample weather">
      <button type="button" data-s="0" aria-pressed="false"><span data-l="de">Sonne</span><span data-l="en">Sun</span></button>
      <button type="button" data-s="1" aria-pressed="true"><span data-l="de">Wolken</span><span data-l="en">Clouds</span></button>
@@ -787,12 +796,64 @@ window.addEventListener('afterprint', function () {
 (function () {
   var D = null, scene = 1, night = false, running = false, t0 = Date.now();
   var screens = $$('.lcd');
+
+  /* Blättern wie bei der Oszilloskop-Uhr: wischen, Punkte, Pfeile, Pfeiltasten; mit der Maus ziehen */
+  var shows = $('#shows'), count = screens.length, cur = 0, dots = [];
+  var NAMES = [['Jetzt', 'Now'], ['24 Stunden', '24 hours'], ['7 Tage', '7 days'], ['Sonne und Mond', 'Sun and moon'], ['Regenradar', 'Rain radar']];
+  function mark(i) {
+    cur = i;
+    dots.forEach(function (d, k) { if (k === i) { d.setAttribute('aria-current', 'true'); } else { d.removeAttribute('aria-current'); } });
+  }
+  function go(i) {   // nach der letzten kommt wieder die erste
+    i = (i + count) % count;
+    mark(i);
+    shows.scrollTo({ left: i * shows.clientWidth, behavior: reduced.matches ? 'auto' : 'smooth' });
+  }
+  NAMES.forEach(function (n, i) {
+    var d = document.createElement('button');
+    d.type = 'button'; d.className = 'dot';
+    d.addEventListener('click', function () { go(i); });
+    $('#dots').insertBefore(d, $('#next'));
+    dots.push(d);
+  });
+  mark(0);
+  $('#prev').addEventListener('click', function () { go(cur - 1); });
+  $('#next').addEventListener('click', function () { go(cur + 1); });
+  shows.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); go(cur + (e.key === 'ArrowRight' ? 1 : -1)); }
+  });
+  // Finger: der Browser scrollt selbst, danach nur noch den Punkt nachführen
+  var settle = null;
+  shows.addEventListener('scroll', function () {
+    clearTimeout(settle);
+    settle = setTimeout(function () { if (!shows.classList.contains('drag')) { mark(Math.round(shows.scrollLeft / shows.clientWidth)); } }, 90);
+  }, { passive: true });
+  addEventListener('resize', function () { shows.scrollLeft = cur * shows.clientWidth; });
+  var from = null;
+  shows.addEventListener('pointerdown', function (e) {
+    if (e.pointerType !== 'mouse' || e.button) { return; }
+    from = { x: e.clientX, left: shows.scrollLeft };
+    shows.setPointerCapture(e.pointerId);
+    shows.classList.add('drag');
+  });
+  shows.addEventListener('pointermove', function (e) { if (from) { shows.scrollLeft = from.left - (e.clientX - from.x); } });
+  function release(e) {
+    if (!from) { return; }
+    var dx = e.clientX - from.x;
+    from = null;
+    go(Math.abs(dx) < 40 ? cur : Math.max(0, Math.min(count - 1, cur + (dx < 0 ? 1 : -1))));
+    setTimeout(function () { if (!from) { shows.classList.remove('drag'); } }, reduced.matches ? 0 : 450);   // Einrasten erst nach der Bewegung
+  }
+  shows.addEventListener('pointerup', release);
+  shows.addEventListener('pointercancel', release);
+
   function fail() { $('#noShow').hidden = false; }
   function draw(all) {
+    var frame = shows.getBoundingClientRect();
     var ms = reduced.matches ? 1000 : Date.now() - t0 + 1000;
     screens.forEach(function (c, i) {
       var r = c.getBoundingClientRect();
-      if (all || (r.bottom > 0 && r.top < innerHeight)) { WeatherDisplay.paint(c, D.draw(i, ms)); }
+      if (all || (r.bottom > 0 && r.top < innerHeight && r.right > frame.left && r.left < frame.right)) { WeatherDisplay.paint(c, D.draw(i, ms)); }
     });
   }
   function update() {
@@ -803,6 +864,9 @@ window.addEventListener('afterprint', function () {
     draw(true);
   }
   onLang.push(function () {
+    dots.forEach(function (d, i) { d.setAttribute('aria-label', T(NAMES[i][0], NAMES[i][1])); });
+    $('#prev').setAttribute('aria-label', T('Vorige Ansicht', 'Previous view'));
+    $('#next').setAttribute('aria-label', T('Nächste Ansicht', 'Next view'));
     $('#noShow').textContent = T('Die Anzeige kann in diesem Browser nicht gestartet werden.', 'The display cannot be started in this browser.');
     update();
   });

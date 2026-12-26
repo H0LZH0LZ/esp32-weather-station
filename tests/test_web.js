@@ -112,12 +112,45 @@ const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 55.758
     check(!dead.length, name + ': tote Sprungziele ' + dead);
     const mixed = await page.evaluate(l => [...document.querySelectorAll('[data-l]')].filter(e => (e.dataset.l === l) !== !!e.getClientRects().length && !e.closest('nav,thead,.closed,esp-web-install-button')).length, lang);
     check(!mixed, name + ': Sprachen gemischt ' + mixed);
-    const thin = await page.evaluate(() => [...document.querySelectorAll('#pick button,.demobtn')].filter(e => e.getBoundingClientRect().height < 43.5).length);
+    const thin = await page.evaluate(() => [...document.querySelectorAll('#pick button,.demobtn,.dots button')].filter(e => e.getBoundingClientRect().height < 43.5).length);
     check(!thin, name + ': Tippflächen zu klein');
     if (out) await page.screenshot({ path: path.join(out, name + '.png'), fullPage: true });
     if (size === 'desktop') { await page.click('#pick [data-s="3"]'); await page.click('#night'); await page.click('#allBtn'); check(await page.locator('.grp.closed').count() === 8, name + ': alle einklappen'); await page.click('#nav a[href="#technik"]'); check(await page.isVisible('#technik ~ section'), name + ': Menü öffnet Abschnitt'); }
     check(!errors.length, name + ': ' + errors); check(!foreign.length, name + ': fremde Adressen ' + foreign);
   }))));
+  // Blättern: Pfeile, Punkte, Tasten, Finger, Maus
+  for (const [size, o] of Object.entries(sizes)) {
+    const ctx = await browser.newContext(o), page = await ctx.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(url + '?lang=de'); await page.waitForTimeout(400);
+    const still = () => page.evaluate(async () => {   // bis sich 250 ms lang nichts mehr bewegt
+      const s = document.querySelector('#shows'); let last = -1, since = Date.now();
+      while (Date.now() - since < 250) { if (s.scrollLeft !== last) { last = s.scrollLeft; since = Date.now(); } await new Promise(f => setTimeout(f, 30)); } });
+    const at = async (i, what) => { await page.waitForTimeout(500); await still(); const [dot, pos] = await page.evaluate(() => { const s = document.querySelector('#shows'); return [[...document.querySelectorAll('.dot')].findIndex(d => d.getAttribute('aria-current')), s.scrollLeft / s.clientWidth]; });
+      check(dot === i && Math.abs(pos - i) < 0.02, `Blättern ${size}, ${what}: Punkt ${dot}, Lage ${pos.toFixed(2)} statt ${i}`); };
+    await at(0, 'Anfang');
+    await page.click('#next'); await at(1, 'Pfeil vor');
+    await page.click('#prev'); await at(0, 'Pfeil zurück'); await page.click('#prev'); await at(4, 'Pfeil zurück über den Anfang');
+    check(await page.evaluate(() => { const c = document.querySelectorAll('.lcd')[4], d = c.getContext('2d').getImageData(0, 0, 320, 170).data; return new Set(d).size > 20; }), 'Radar gezeichnet');
+    await page.click('#next'); await at(0, 'Pfeil vor über das Ende');
+    await page.locator('.dot').nth(2).click(); await at(2, 'Punkt');
+    await page.focus('#shows'); await page.keyboard.press('ArrowRight'); await at(3, 'Pfeiltaste');
+    const b = await page.locator('#shows').boundingBox(), y = b.y + b.height / 3;
+    if (size === 'handy') {
+      const cdp = await ctx.newCDPSession(page), swipe = async (x0, x1) => {   // echte Berührung, Punkt für Punkt
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
+        for (let i = 1; i <= 12; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (x1 - x0) * i / 12, y }] }); await page.waitForTimeout(12); }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      };
+      await swipe(b.x + b.width * 0.8, b.x + b.width * 0.2); await at(4, 'nach links wischen');
+      await swipe(b.x + b.width * 0.2, b.x + b.width * 0.8); await at(3, 'nach rechts wischen'); await swipe(b.x + b.width * 0.2, b.x + b.width * 0.8); await at(2, 'noch einmal nach rechts');
+    } else {
+      const drag = async dx => { await page.mouse.move(b.x + b.width / 2, y); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2 + dx, y, { steps: 6 }); await page.mouse.up(); };
+      await drag(-160); await at(4, 'mit der Maus nach links'); await drag(-160); await at(4, 'am Ende bleibt es stehen');
+      await drag(160); await at(3, 'mit der Maus nach rechts'); await drag(15); await at(3, 'kleine Bewegung zählt nicht');
+    }
+    if (out) await page.screenshot({ path: path.join(out, 'blaettern-' + size + '.png') });
+    check(!errors.length, 'Blättern: ' + errors);
+  }
   await browser.close(); server.close();
   console.log(`${n} Prüfungen, ${bad} Fehler`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
