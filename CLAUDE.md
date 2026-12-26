@@ -125,4 +125,6 @@ Das neue Projekt bleibt trotzdem **eigenständig**: Übernommener Code wird hine
 - Ich teste selbst am Board. Schreibe **nie** „am Gerät getestet“, bevor ich es bestätigt habe.
 - Dieser Standard kommt in die `CLAUDE.md` des Repositorys, damit er auch in späteren Sitzungen gilt.
 - Lizenz MIT, sofern übernommener Code nichts anderes verlangt. Abschnitt „Herkunft und Lizenzen“ mit allen Vorbildern, Bibliotheken, Schriften und Datenquellen.
+- Fertige, geprüfte Änderungen in diesem Repository ohne Rückfrage nach `master` pushen und damit veröffentlichen (Vorgabe des
+  Nutzers vom 26.12.2026). Nur als Fast-Forward, nie mit Force-Push.
 - Kleine Entscheidungen triffst du selbst und nennst sie kurz. Frage nur, wenn es ohne mich nicht weitergeht.
