@@ -25,6 +25,7 @@ static uint16_t* frame = nullptr;
 static int       view = 0;
 static uint32_t  viewSince = 0, infoUntil = 0, wakeUntil = 0;   // 0 = nicht aktiv
 static bool      dimmed = false;
+static int       shownView = -1;           // -1: Hinweis oder WLAN-Info
 
 static bool active(uint32_t until, uint32_t now) { return until && int32_t(until - now) > 0; }
 
@@ -37,6 +38,12 @@ static void nextBrightness(int current) {
 static bool hasRadar(const state::Data& d) {
   const Place& p = d.places.list[d.places.current];
   return d.places.count && radar::covers(p.lat, p.lon);
+}
+
+// Wählbare Ansichten, ein Bit je Ansicht
+static int selectable(const state::Data& d) {
+  const int views = d.set[P_VIEWS];
+  return hasRadar(d) ? views : views & ~(1 << int(View::Radar));
 }
 
 static void buttons(uint32_t now, const state::Data& d) {
@@ -52,6 +59,12 @@ static void buttons(uint32_t now, const state::Data& d) {
     case web::Press::BootLong: boot = ButtonEvent::Long; break;
     case web::Press::KeyLong:  key = ButtonEvent::Long; break;
     default: break;
+  }
+  const int wanted = web::takeView();       // im Browser gewischt
+  if (wanted >= 0 && selectable(d) >> wanted & 1) {
+    view = wanted;
+    viewSince = now;
+    infoUntil = 0;
   }
   if (boot == ButtonEvent::Short) {
     if (active(infoUntil, now)) infoUntil = 0;   // erst die Info schließen
@@ -81,6 +94,7 @@ static void draw(Canvas& c, const state::Data& d, uint32_t now) {
   static int shown = -1;
   if (percent != shown) lcd.setBrightness(255 * (shown = percent) / 100);
 
+  shownView = -1;
   const bool wifiHelp = info.ap && !info.online;           // Ersteinrichtung oder kein Netz erreichbar
   if (active(infoUntil, now) || (wifiHelp && !weather.updated)) {
     renderInfo(c, o, info);
@@ -97,6 +111,7 @@ static void draw(Canvas& c, const state::Data& d, uint32_t now) {
     radar.error = radarError;
     if (view == int(View::Radar) && covered) radar.data = feed::radarFor(d.places.list[d.places.current], radarError, sizeof radarError);
     render(c, View(view), weather, o, utc, now, radar);
+    shownView = view;
   } else if (!info.online) {
     renderMessage(c, o, de ? "Verbinde mit WLAN …" : "Connecting to Wi-Fi …", "");
   } else if (!d.places.count) {
@@ -142,7 +157,7 @@ void loop() {
   Canvas canvas(frame);
   draw(canvas, d, now);
   lcd.pushImage(0, 0, Canvas::W, Canvas::H, reinterpret_cast<const lgfx::rgb565_t*>(frame));
-  web::offerFrame(frame);
+  web::offerFrame(frame, shownView, selectable(d));
 
   frames++;
   if (now - since >= 5000) {

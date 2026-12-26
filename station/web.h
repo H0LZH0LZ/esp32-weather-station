@@ -8,8 +8,10 @@
 //   POST /api/place/select   i
 //   POST /api/place/delete   i
 //   POST /api/button         k=boot | key, long=1: wie ein Tastendruck am Board
+//   POST /api/view           v=0…: diese Ansicht zeigen
 //   POST /api/refresh        Wetter sofort neu laden
-//   GET  /api/screen         Bild des Displays, 320x170, siehe rle.h
+//   GET  /api/screen         Bild des Displays, 320x170, siehe rle.h. Kopfzeile X-View: gezeigte Ansicht
+//                            (-1 = Hinweis oder WLAN-Info) und wählbare Ansichten als Bitmaske, z. B. "2/31"
 //   GET  /api/status         WLAN, Wetter, Bildrate, Speicher
 //   GET  /api/log            letzte Meldungen: {"log":[[Unixzeit oder 0, Laufzeit in s, Text],…]}
 //   GET  /api/scan           Netzsuche starten bzw. mit ?poll Ergebnis abholen
@@ -26,6 +28,7 @@ void begin();                               // startet den Task, danach läuft a
 // Verbindung zur Anzeige (Aufruf aus der Hauptschleife)
 enum class Press : uint8_t { None, Boot, Key, BootLong, KeyLong };
 Press takePress();
-void  offerFrame(const uint16_t* frame);    // nach jedem Bild; kopiert nur, wenn der Browser eines will
+int   takeView();                           // im Browser gewählte Ansicht, -1 = keine
+void  offerFrame(const uint16_t* frame, int view, int views);   // nach jedem Bild; kopiert nur, wenn der Browser eines will
 void  setFps(float fps);
 }

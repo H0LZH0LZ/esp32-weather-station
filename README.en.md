@@ -62,7 +62,7 @@ In your home network at `http://weather-station.local`, in the setup Wi-Fi at `h
 | Rotate image by 180° | for the USB socket on the other side | off |
 | Language | German or English, follows the language of the page | German |
 
-Every change takes effect at once and stays saved. “Settings to defaults” keeps places, Wi-Fi and language, “Erase everything” does not.
+At the top the page shows a live picture of the display, swiping changes the view. Every change takes effect at once and stays saved. “Settings to defaults” keeps places, Wi-Fi and language, “Erase everything” does not.
 
 **Wi-Fi:** up to 8 networks can be saved, the board picks the strongest. The ESP32 only supports 2.4 GHz. You can set a password for the setup Wi-Fi (8 to 63 characters). Forgotten? Long-press `BOOT`, the display shows it.
 

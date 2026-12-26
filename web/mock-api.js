@@ -3,7 +3,7 @@ window.DEMO = true;
 window.DEMO_EN = {demo:'<b>Demo:</b> this is the page your board serves. The device is simulated. Place search and real values come from Open-Meteo, the real radar from Bright Sky, everything else stays in this browser.',
   dw:'Weather in the demo',dlive:'Real values',d0:'Sun',d1:'Clouds',d2:'Rain',d3:'Snow',d4:'Thunderstorm',d5:'Fog',dt:'Time of day',dday:'Day',dnight:'Night'};
 (function () {
-  var real = window.fetch, t0 = Date.now(), nets = ['FRITZ!Box Demo'], appass = 0, scanAt = 0, view = 0, viewAt = t0, p = null, log = [], infoUntil = 0;
+  var real = window.fetch, t0 = Date.now(), nets = ['FRITZ!Box Demo'], appass = 0, scanAt = 0, view = 0, viewAt = t0, p = null, log = [], infoUntil = 0, seen = -1, covered = true;
   var found = [['FRITZ!Box Demo', -52, 0], ['Werkstatt', -64, 0], ['Nachbar', -78, 0], ['Gast', -83, 1]];
   var places = [{ name: 'München', lat: 48.1374, lon: 11.5755 }, { name: 'Hamburg', lat: 53.5507, lon: 9.993 }], cur = 0;
   var D = new WeatherDisplay(), mode = '1', night = 0, shown = '', cache = {};   // mode: 'live' oder Nummer des Beispiels
@@ -36,19 +36,23 @@ window.DEMO_EN = {demo:'<b>Demo:</b> this is the page your board serves. The dev
   function apply() { for (var k in p) { D.set(k, p[k][0]); } }
   function config() { return { p: p, places: places, cur: cur }; }
   function screen() {
+    seen = -1;
     if (!places.length || !nets.length || Date.now() < infoUntil) { return D.info(nets.length > 0); }
     var x = places[cur], auto = p.auto[0] * 1000, c = mode === 'live' ? load(x) : null;
     if (c && c.busy) { return D.loading(); }
     var want = [mode, night, key(x), x.name, c && c.at].join();
     if (want !== shown) {
+      covered = D.covers(x.lat, x.lon);
       if (!c || c.error || D.live(c.json, x.name)) { D.scene(c ? 1 : +mode, night, x.name, x.lat, x.lon); }
-      else if (D.covers(x.lat, x.lon) && c.radar !== undefined) { D.radar(c.radar, x.lat, x.lon); }
+      else if (covered && c.radar !== undefined) { D.radar(c.radar, x.lat, x.lon); }
       shown = want;
     }
     if (!D.hasView(view) || (auto && Date.now() - viewAt >= auto)) { view = D.nextView(view); viewAt = Date.now(); }
     if (c && !c.error && view === 4) { loadRadar(x); }
+    seen = view;
     return D.draw(view, Date.now() - t0 + 1);
   }
+  function views() { return covered ? p.views[0] : p.views[0] & 15; }   // Radar nur im Radarbereich
   function answer(path, d) {
     if (path === '/api/config') { for (var k in p) { if (d.has(k)) { p[k][0] = Math.min(p[k][2], Math.max(p[k][1], +d.get(k))); } } apply(); return config(); }
     if (path === '/api/defaults') { for (var q in p) { if (q !== 'lang') { p[q][0] = p[q][3]; } } apply(); return config(); }
@@ -67,6 +71,12 @@ window.DEMO_EN = {demo:'<b>Demo:</b> this is the page your board serves. The dev
       } else if (long) { infoUntil = Date.now() + 60000; }
       else if (Date.now() < infoUntil) { infoUntil = 0; }
       else { view = D.nextView(view); viewAt = Date.now(); }
+      return { r: 'ok' };
+    }
+    if (path === '/api/view') {
+      var v = +d.get('v');
+      if (!(v >= 0 && v < 5)) { return { r: 'invalid' }; }
+      if (views() >> v & 1) { view = v; viewAt = Date.now(); infoUntil = 0; }
       return { r: 'ok' };
     }
     if (path === '/api/refresh') { cache = {}; shown = ''; return { r: 'ok' }; }
@@ -94,7 +104,7 @@ window.DEMO_EN = {demo:'<b>Demo:</b> this is the page your board serves. The dev
   window.fetch = function (url, opt) {
     if (String(url).indexOf('/api/') !== 0) { return real.apply(this, arguments); }
     return ready.then(function () {
-      if (url === '/api/screen') { return new Response(screen()); }
+      if (url === '/api/screen') { var b = screen(); return new Response(b, { headers: { 'X-View': seen + '/' + views() } }); }
       return new Response(JSON.stringify(answer(url, (opt && opt.body) || new URLSearchParams())), { headers: { 'Content-Type': 'application/json' } });
     });
   };

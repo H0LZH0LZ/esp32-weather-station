@@ -2,7 +2,7 @@
 
 Wetterstation für das LILYGO T-Display-S3, Fork von sfrechette/weather-micro-station.
 
-**Stand:** Alle sechs Schritte aus [`STARTAUFTRAG.md`](STARTAUFTRAG.md) gebaut (Version 0.10.0). Auswertung von Wetter und Radar
+**Stand:** Alle sechs Schritte aus [`STARTAUFTRAG.md`](STARTAUFTRAG.md) gebaut (Version 0.11.0). Auswertung von Wetter und Radar
 mit echten Antworten geprüft (26.12.2026, `bash tests/live.sh`; Radar bisher nur bei trockenem Wetter). Offen bis Version 1.0:
 **Bestätigung am Board durch den Nutzer.** Danach den Hinweis „noch nicht getestet“ in beiden READMEs und
 `web/project.html` ändern und die alte Vorlage (`src/`, `include/`, `docs/execution_flow.md`, `docs/images/`, `SECURITY_SETUP.md`,
@@ -41,6 +41,8 @@ nicht `main`; das gilt auch für den automatischen Bau.
 - Alle gespeicherten Orte werden geladen (höchstens 8 × 96 Abfragen am Tag), ein Ortswechsel wirkt dadurch sofort.
 - Die Ortssuche läuft im Browser, nicht auf dem Gerät. Im Setup-WLAN fehlt dem Handy meist das Internet: erst WLAN, dann Ort.
 - Änderungen über die Schnittstelle nur von der eigenen Seite (Prüfung des `Origin`-Kopfs). Kein Passwortschutz im Heimnetz.
+- **Blättern** auf Projektseite und Einstellungsseite wie bei der Oszilloskop-Uhr: wischen, Punkte, Pfeile, Pfeiltasten, Maus. Das
+  Gerät meldet die gezeigte Ansicht mit jedem Live-Bild (`X-View`), gewählt wird sie über `/api/view`.
 - Windpfeil zeigt, wohin der Wind weht. Luftdruck gilt unter 1 hPa Änderung in 3 Stunden als gleichbleibend.
 - Open-Meteo (geprüft in Dokumentation und Nutzungsbedingungen): ohne Schlüssel, nichtkommerziell, Daten CC BY 4.0 mit Link auf die
   Quelle, unter 10 000 Abfragen am Tag, CORS erlaubt (Abfragen aus der Demo also möglich).

@@ -62,7 +62,7 @@ Im Heimnetz unter `http://weather-station.local`, im Setup-WLAN unter `http://19
 | Bild um 180° drehen | für die USB-Buchse auf der anderen Seite | aus |
 | Sprache | Deutsch oder Englisch, wechselt mit der Sprache der Seite | Deutsch |
 
-Jede Änderung wirkt sofort und bleibt gespeichert. „Einstellungen auf Standard“ lässt Orte, WLAN und Sprache stehen, „Alles löschen“ nicht.
+Oben zeigt die Seite ein Live-Bild des Displays, Wischen wechselt die Ansicht. Jede Änderung wirkt sofort und bleibt gespeichert. „Einstellungen auf Standard“ lässt Orte, WLAN und Sprache stehen, „Alles löschen“ nicht.
 
 **WLAN:** Bis zu 8 Netze lassen sich speichern, das Board nimmt das stärkste. Der ESP32 kann nur 2,4 GHz. Für das Setup-WLAN kannst du ein Passwort festlegen (8 bis 63 Zeichen). Vergessen? `BOOT` lang drücken, das Display zeigt es an.
 
@@ -86,7 +86,7 @@ Gebraucht wird nur das [LILYGO T-Display-S3](https://github.com/Xinyuan-LilyGO/T
 - **Ein Zeichencode für alles:** Die Anzeige entsteht in einem Bildspeicher und weiß nichts vom Display. Darum läuft auf dem Board, in den Tests am PC und auf der Projektseite (als WebAssembly) derselbe Code.
 - **Flüssig trotz Abruf:** WLAN, Webserver und Abruf laufen getrennt von der Anzeige auf dem zweiten Prozessorkern.
 - **Wetterdaten:** [Open-Meteo](https://open-meteo.com/), alle 15 Minuten für jeden gespeicherten Ort, verschlüsselt und mit geprüftem Zertifikat. Bei Fehlern wächst der Abstand bis zum nächsten Versuch von 30 Sekunden auf 15 Minuten.
-- **Regenradar:** Daten des [Deutscher Wetterdienst](https://www.dwd.de/) über [Bright Sky](https://brightsky.dev/), alle 10 Minuten für den angezeigten Ort, nur wenn die Ansicht eingeschaltet ist.
+- **Regenradar:** Daten vom [Deutschen Wetterdienst](https://www.dwd.de/) über [Bright Sky](https://brightsky.dev/), alle 10 Minuten für den angezeigten Ort, nur wenn die Ansicht eingeschaltet ist.
 - **Datenschutz:** Das Gerät schickt nur Koordinaten an Open-Meteo und den Kartenausschnitt an Bright Sky und fragt die Uhrzeit bei `pool.ntp.org` und `time.google.com` ab. Die Ortssuche läuft in deinem Browser.
 - **Mondphase:** auf dem Gerät berechnet.
 
