@@ -5,7 +5,7 @@
 Wetter und Vorhersage auf dem **LILYGO T-Display-S3** (ESP32-S3): fünf Ansichten, bis zu acht Orte,
 eingerichtet im Browser. Die Daten kommen von [Open-Meteo](https://open-meteo.com/), ohne API-Schlüssel und ohne Konto.
 
-<p align="center"><img src="docs/img/vorschau.gif" width="480" alt="Die Ansichten der Wetterstation"></p>
+<p align="center"><img src="docs/readme/vorschau.gif" width="560" alt="Die Ansichten der Wetterstation"></p>
 
 **[Projektseite mit Installation im Browser](https://h0lzh0lz.github.io/esp32-weather-station/?lang=de)** · **[Demo](https://h0lzh0lz.github.io/esp32-weather-station/demo/?lang=de)**
 
@@ -15,11 +15,11 @@ eingerichtet im Browser. Die Daten kommen von [Open-Meteo](https://open-meteo.co
 
 | Jetzt | 24 Stunden |
 |:---:|:---:|
-| <img src="docs/img/jetzt.png" width="320" alt="Jetzt"> | <img src="docs/img/24-stunden.png" width="320" alt="24 Stunden"> |
+| <img src="docs/readme/jetzt.png" width="400" alt="Jetzt"> | <img src="docs/readme/24-stunden.png" width="400" alt="24 Stunden"> |
 | **7 Tage** | **Sonne und Mond** |
-| <img src="docs/img/tage.png" width="320" alt="7 Tage"> | <img src="docs/img/sonne-und-mond.png" width="320" alt="Sonne und Mond"> |
+| <img src="docs/readme/tage.png" width="400" alt="7 Tage"> | <img src="docs/readme/sonne-und-mond.png" width="400" alt="Sonne und Mond"> |
 | **Regenradar** (Deutschland und Umgebung) | |
-| <img src="docs/img/regenradar.png" width="320" alt="Regenradar"> | |
+| <img src="docs/readme/regenradar.png" width="400" alt="Regenradar"> | |
 
 Alle Bilder zeigen Beispielwetter, gezeichnet vom Code der Firmware.
 

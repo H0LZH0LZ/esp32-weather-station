@@ -5,7 +5,7 @@
 Current weather and forecast on the **LILYGO T-Display-S3** (ESP32-S3): five views, up to eight places,
 set up in the browser. The data comes from [Open-Meteo](https://open-meteo.com/), no API key and no account needed.
 
-<p align="center"><img src="docs/img/vorschau.gif" width="480" alt="The views of the weather station"></p>
+<p align="center"><img src="docs/readme/vorschau.gif" width="560" alt="The views of the weather station"></p>
 
 **[Project page with browser installation](https://h0lzh0lz.github.io/esp32-weather-station/?lang=en)** · **[Demo](https://h0lzh0lz.github.io/esp32-weather-station/demo/?lang=en)**
 
@@ -15,11 +15,11 @@ set up in the browser. The data comes from [Open-Meteo](https://open-meteo.com/)
 
 | Now | 24 hours |
 |:---:|:---:|
-| <img src="docs/img/jetzt-en.png" width="320" alt="Now"> | <img src="docs/img/24-stunden-en.png" width="320" alt="24 hours"> |
+| <img src="docs/readme/jetzt-en.png" width="400" alt="Now"> | <img src="docs/readme/24-stunden-en.png" width="400" alt="24 hours"> |
 | **7 days** | **Sun and moon** |
-| <img src="docs/img/tage-en.png" width="320" alt="7 days"> | <img src="docs/img/sonne-und-mond-en.png" width="320" alt="Sun and moon"> |
+| <img src="docs/readme/tage-en.png" width="400" alt="7 days"> | <img src="docs/readme/sonne-und-mond-en.png" width="400" alt="Sun and moon"> |
 | **Rain radar** (Germany and surroundings) | |
-| <img src="docs/img/regenradar-en.png" width="320" alt="Rain radar"> | |
+| <img src="docs/readme/regenradar-en.png" width="400" alt="Rain radar"> | |
 
 All pictures show sample weather, drawn by the firmware's own code.
 
