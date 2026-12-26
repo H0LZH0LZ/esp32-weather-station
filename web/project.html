@@ -297,16 +297,16 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
   <section class="intro">
    <div class="hero">
     <div class="shows" id="shows" tabindex="0" role="group" aria-label="Ansichten: wischen oder Pfeiltasten / Views: swipe or arrow keys">
-     <figure><canvas class="lcd" width="320" height="170" role="img" aria-label="Jetzt / Now"></canvas>
+     <figure><canvas class="lcd" data-v="0" width="320" height="170" role="img" aria-label="Jetzt / Now"></canvas>
       <figcaption data-l="de"><b>Jetzt</b>Alles Wichtige auf einen Blick</figcaption><figcaption data-l="en"><b>Now</b>Everything important at a glance</figcaption></figure>
-     <figure><canvas class="lcd" width="320" height="170" role="img" aria-label="24 Stunden / 24 hours"></canvas>
+     <figure><canvas class="lcd" data-v="1" width="320" height="170" role="img" aria-label="24 Stunden / 24 hours"></canvas>
       <figcaption data-l="de"><b>24 Stunden</b>Temperaturkurve und Regen</figcaption><figcaption data-l="en"><b>24 hours</b>Temperature curve and rain</figcaption></figure>
-     <figure><canvas class="lcd" width="320" height="170" role="img" aria-label="7 Tage / 7 days"></canvas>
-      <figcaption data-l="de"><b>7 Tage</b>Ein Balken je Tag, gleiche Skala</figcaption><figcaption data-l="en"><b>7 days</b>One bar per day, same scale</figcaption></figure>
-     <figure><canvas class="lcd" width="320" height="170" role="img" aria-label="Sonne und Mond / Sun and moon"></canvas>
-      <figcaption data-l="de"><b>Sonne und Mond</b>Tageslänge und Mondphase</figcaption><figcaption data-l="en"><b>Sun and moon</b>Length of day and moon phase</figcaption></figure>
-     <figure><canvas class="lcd" width="320" height="170" role="img" aria-label="Regenradar / Rain radar"></canvas>
+     <figure><canvas class="lcd" data-v="4" width="320" height="170" role="img" aria-label="Regenradar / Rain radar"></canvas>
       <figcaption data-l="de"><b>Regenradar</b>Eine Stunde zurück und eine voraus</figcaption><figcaption data-l="en"><b>Rain radar</b>One hour back and one ahead</figcaption></figure>
+     <figure><canvas class="lcd" data-v="2" width="320" height="170" role="img" aria-label="7 Tage / 7 days"></canvas>
+      <figcaption data-l="de"><b>7 Tage</b>Ein Balken je Tag, gleiche Skala</figcaption><figcaption data-l="en"><b>7 days</b>One bar per day, same scale</figcaption></figure>
+     <figure><canvas class="lcd" data-v="3" width="320" height="170" role="img" aria-label="Sonne und Mond / Sun and moon"></canvas>
+      <figcaption data-l="de"><b>Sonne und Mond</b>Tageslänge und Mondphase</figcaption><figcaption data-l="en"><b>Sun and moon</b>Length of day and moon phase</figcaption></figure>
     </div>
     <div class="dots" id="dots"><button type="button" id="prev">‹</button><button type="button" id="next">›</button></div>
     <div class="pick" id="pick">
@@ -353,9 +353,9 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
 <div class="tw"><table><thead><tr><th>Ansicht</th><th>Inhalt</th></tr></thead><tbody>
 <tr><td data-th="Ansicht">Jetzt</td><td data-th="Inhalt">Temperatur, gefühlte Temperatur, Höchst- und Tiefstwert, Wind mit Richtung, Luftfeuchte, Luftdruck mit Tendenz, Regenwahrscheinlichkeit</td></tr>
 <tr><td data-th="Ansicht">24 Stunden</td><td data-th="Inhalt">Temperaturkurve, darunter Regen je Stunde</td></tr>
+<tr><td data-th="Ansicht">Regenradar</td><td data-th="Inhalt">Regen im Umkreis auf einer Karte, eine Stunde zurück bis eine Stunde voraus, dazu „Regen ab …“ für deinen Ort. Nur Deutschland und Umgebung</td></tr>
 <tr><td data-th="Ansicht">7 Tage</td><td data-th="Inhalt">Wetter, Regenmenge, Tiefst- und Höchstwert mit gemeinsamer Skala</td></tr>
 <tr><td data-th="Ansicht">Sonne und Mond</td><td data-th="Inhalt">Sonnenbahn, Auf- und Untergang, Tageslänge, Mondphase</td></tr>
-<tr><td data-th="Ansicht">Regenradar</td><td data-th="Inhalt">Regen im Umkreis auf einer Karte, eine Stunde zurück bis eine Stunde voraus, dazu „Regen ab …“ für deinen Ort. Nur Deutschland und Umgebung</td></tr>
 </tbody></table></div>
 <p>Die Wettersymbole sind dezent animiert. Fällt das Internet aus, bleiben die letzten Werte stehen und die Kopfzeile zeigt ihr Alter.</p>
    </div>
@@ -364,9 +364,9 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
 <div class="tw"><table><thead><tr><th>View</th><th>Content</th></tr></thead><tbody>
 <tr><td data-th="View">Now</td><td data-th="Content">Temperature, feels-like temperature, high and low, wind with direction, humidity, pressure with trend, chance of rain</td></tr>
 <tr><td data-th="View">24 hours</td><td data-th="Content">Temperature curve with hourly rain below</td></tr>
+<tr><td data-th="View">Rain radar</td><td data-th="Content">Rain nearby on a map, one hour back to one hour ahead, plus “Rain from …” for your place. Germany and surroundings only</td></tr>
 <tr><td data-th="View">7 days</td><td data-th="Content">Weather, amount of rain, low and high on a shared scale</td></tr>
 <tr><td data-th="View">Sun and moon</td><td data-th="Content">Path of the sun, sunrise and sunset, length of day, moon phase</td></tr>
-<tr><td data-th="View">Rain radar</td><td data-th="Content">Rain nearby on a map, one hour back to one hour ahead, plus “Rain from …” for your place. Germany and surroundings only</td></tr>
 </tbody></table></div>
 <p>The weather icons are gently animated. If the internet fails, the last values stay on screen and the header shows their age.</p>
    </div>
@@ -496,7 +496,7 @@ pio run -t upload</code></pre>
     <h3><span data-l="de">Alle Einstellungen im Überblick</span><span data-l="en">All settings at a glance</span></h3>
     <div class="tw" data-l="de"><table><thead><tr><th>Einstellung</th><th>Bedeutung</th><th>Standard</th></tr></thead><tbody>
      <tr><td data-th="Einstellung">Orte</td><td data-th="Bedeutung">bis zu acht, Suche nach Name oder Postleitzahl</td><td data-th="Standard">keiner</td></tr>
-     <tr><td data-th="Einstellung">Ansichten</td><td data-th="Bedeutung">Jetzt, 24 Stunden, 7 Tage, Sonne und Mond, Regenradar, einzeln an oder aus</td><td data-th="Standard">alle</td></tr>
+     <tr><td data-th="Einstellung">Ansichten</td><td data-th="Bedeutung">Jetzt, 24 Stunden, Regenradar, 7 Tage, Sonne und Mond, einzeln an oder aus</td><td data-th="Standard">alle</td></tr>
      <tr><td data-th="Einstellung">Automatisch wechseln</td><td data-th="Bedeutung">nächste Ansicht nach bis zu 120 Sekunden</td><td data-th="Standard">aus</td></tr>
      <tr><td data-th="Einstellung">Temperatur</td><td data-th="Bedeutung">°C oder °F</td><td data-th="Standard">°C</td></tr>
      <tr><td data-th="Einstellung">Wind</td><td data-th="Bedeutung">km/h, m/s oder mph</td><td data-th="Standard">km/h</td></tr>
@@ -509,7 +509,7 @@ pio run -t upload</code></pre>
     </tbody></table></div>
     <div class="tw" data-l="en"><table><thead><tr><th>Setting</th><th>Meaning</th><th>Default</th></tr></thead><tbody>
      <tr><td data-th="Setting">Places</td><td data-th="Meaning">up to eight, search by name or postcode</td><td data-th="Default">none</td></tr>
-     <tr><td data-th="Setting">Views</td><td data-th="Meaning">now, 24 hours, 7 days, sun and moon, rain radar, each on or off</td><td data-th="Default">all</td></tr>
+     <tr><td data-th="Setting">Views</td><td data-th="Meaning">now, 24 hours, rain radar, 7 days, sun and moon, each on or off</td><td data-th="Default">all</td></tr>
      <tr><td data-th="Setting">Switch automatically</td><td data-th="Meaning">next view after up to 120 seconds</td><td data-th="Default">off</td></tr>
      <tr><td data-th="Setting">Temperature</td><td data-th="Meaning">°C or °F</td><td data-th="Default">°C</td></tr>
      <tr><td data-th="Setting">Wind</td><td data-th="Meaning">km/h, m/s or mph</td><td data-th="Default">km/h</td></tr>
@@ -851,7 +851,7 @@ window.addEventListener('afterprint', function () {
 
   /* Blättern wie bei der Oszilloskop-Uhr: wischen, Punkte, Pfeile, Pfeiltasten; mit der Maus ziehen */
   var shows = $('#shows'), count = screens.length, cur = 0, dots = [];
-  var NAMES = [['Jetzt', 'Now'], ['24 Stunden', '24 hours'], ['7 Tage', '7 days'], ['Sonne und Mond', 'Sun and moon'], ['Regenradar', 'Rain radar']];
+  var NAMES = [['Jetzt', 'Now'], ['24 Stunden', '24 hours'], ['Regenradar', 'Rain radar'], ['7 Tage', '7 days'], ['Sonne und Mond', 'Sun and moon']];
   function mark(i) {
     cur = i;
     dots.forEach(function (d, k) { if (k === i) { d.setAttribute('aria-current', 'true'); } else { d.removeAttribute('aria-current'); } });
@@ -905,7 +905,7 @@ window.addEventListener('afterprint', function () {
     var ms = reduced.matches ? 1000 : Date.now() - t0 + 1000;
     screens.forEach(function (c, i) {
       var r = c.getBoundingClientRect();
-      if (all || (r.bottom > 0 && r.top < innerHeight && r.right > frame.left && r.left < frame.right)) { WeatherDisplay.paint(c, D.draw(i, ms)); }
+      if (all || (r.bottom > 0 && r.top < innerHeight && r.right > frame.left && r.left < frame.right)) { WeatherDisplay.paint(c, D.draw(+c.getAttribute('data-v'), ms)); }
     });
   }
   function update() {

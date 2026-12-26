@@ -83,8 +83,8 @@ const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 55.758
       const [c, dot, t] = await g.evaluate(() => { const d = document.querySelector('#dotList [aria-current]'); return [cur, d ? +d.dataset.v : -1, new DOMMatrix(getComputedStyle(lcd).transform).m41]; });
       check(c === i && dot === i && Math.abs(t) < 1, `Live-Bild ${size}, ${what}: Ansicht ${c}, Punkt ${dot}, Versatz ${t} statt ${i}`); };
     await at(0, 'Anfang');
-    await g.click('#next'); await at(1, 'Pfeil vor'); await g.click('#prev'); await at(0, 'Pfeil zurück'); await g.click('#prev'); await at(4, 'über den Anfang');
-    await g.locator('#dotList .dot').nth(2).click(); await at(2, 'Punkt');
+    await g.click('#next'); await at(1, 'Pfeil vor'); await g.click('#prev'); await at(0, 'Pfeil zurück'); await g.click('#prev'); await at(3, 'über den Anfang');
+    await g.locator('#dotList .dot').nth(2).click(); await at(4, 'Punkt: Radar an dritter Stelle');
     await g.focus('#lcd'); await g.keyboard.press('ArrowLeft'); await at(1, 'Pfeiltaste');
     await g.evaluate(() => scrollTo(0, 0));
     const b = await g.locator('#lcd').boundingBox(), y = b.y + b.height / 2, mid = b.x + b.width / 2;
@@ -95,13 +95,13 @@ const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 55.758
       for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: mid - dx / 2 + dx * i / 8, y }] }); await g.waitForTimeout(12); }
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
-    await swipe(-180); await at(2, 'nach links wischen'); await swipe(180); await at(1, 'nach rechts wischen'); await swipe(18); await at(1, 'kleine Bewegung zählt nicht');
-    await g.uncheck('#vw2'); await g.waitForFunction(() => avail.length === 4); await g.evaluate(() => scrollTo(0, 0)); await swipe(-180); await at(3, 'abgewählte Ansicht übersprungen');
+    await swipe(-180); await at(4, 'nach links wischen'); await swipe(180); await at(1, 'nach rechts wischen'); await swipe(18); await at(1, 'kleine Bewegung zählt nicht');
+    await g.uncheck('#vw4'); await g.waitForFunction(() => avail.length === 4); await g.evaluate(() => scrollTo(0, 0)); await swipe(-180); await at(2, 'abgewählte Ansicht übersprungen');
     if (cdp) {   // senkrecht scrollt die Seite, statt zu blättern
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: mid, y }] });
       for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: mid, y: y - 20 * i }] }); await g.waitForTimeout(12); }
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await g.waitForTimeout(300);
-      check(await g.evaluate(() => scrollY > 50), 'senkrecht scrollt die Seite'); await at(3, 'senkrecht blättert nicht');
+      check(await g.evaluate(() => scrollY > 50), 'senkrecht scrollt die Seite'); await at(2, 'senkrecht blättert nicht');
     }
     if (out) { await g.evaluate(() => scrollTo(0, 0)); await g.screenshot({ path: path.join(out, 'demo-' + size + '.png') }); }
     check(!g.errors.length, 'Live-Bild: ' + g.errors);
@@ -115,7 +115,7 @@ const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 55.758
   await lw(() => /Wetter geladen: Neustadt an der Weinstraße/.test(document.querySelector('#log').textContent) || (loadLog(), false), 'gesuchter Ort mit echten Werten');
   check(await l.inputValue('#dweather') === 'live' && !await l.isVisible('#dtime') && l.forecasts === 1, 'Demo auf echte Werte umgeschaltet');
   await l.waitForTimeout(400); if (out) await l.locator('#lcd').screenshot({ path: path.join(out, 'echt.png') });
-  for (let i = 0; i < 4; i++) { check(!l.radars, 'Radar erst laden, wenn die Ansicht offen ist'); await l.click('[data-k=boot]'); await l.waitForTimeout(250); }
+  for (let i = 0; i < 2; i++) { check(!l.radars, 'Radar erst laden, wenn die Ansicht offen ist'); await l.click('[data-k=boot]'); await l.waitForTimeout(250); }
   await lw(() => /Radar geladen: Neustadt/.test(document.querySelector('#log').textContent) || (loadLog(), false), 'echtes Radar geladen');
   await l.waitForTimeout(300); check(l.radars === 1, 'Radar nur einmal geladen'); if (out) await l.locator('#lcd').screenshot({ path: path.join(out, 'radar.png') });
   const shotNow = () => l.evaluate(() => { let h = 0; for (const v of px) h = (h * 31 + v) | 0; return h; }), was = await shotNow();
@@ -200,6 +200,7 @@ const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 55.758
     check(await page.evaluate(() => { const c = document.querySelectorAll('.lcd')[4], d = c.getContext('2d').getImageData(0, 0, 320, 170).data; return new Set(d).size > 20; }), 'Radar gezeichnet');
     await page.click('#next'); await at(0, 'Pfeil vor über das Ende');
     await page.locator('.dot').nth(2).click(); await at(2, 'Punkt');
+    check(/Regenradar/.test(await page.locator('#shows figure').nth(2).textContent()), 'Projektseite: Radar an dritter Stelle');
     await page.focus('#shows'); await page.keyboard.press('ArrowRight'); await at(3, 'Pfeiltaste');
     const b = await page.locator('#shows').boundingBox(), y = b.y + b.height / 3;
     if (size === 'handy') {

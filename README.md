@@ -16,10 +16,10 @@ eingerichtet im Browser. Die Daten kommen von [Open-Meteo](https://open-meteo.co
 | Jetzt | 24 Stunden |
 |:---:|:---:|
 | <img src="docs/readme/jetzt.png" width="400" alt="Jetzt"> | <img src="docs/readme/24-stunden.png" width="400" alt="24 Stunden"> |
-| **7 Tage** | **Sonne und Mond** |
-| <img src="docs/readme/tage.png" width="400" alt="7 Tage"> | <img src="docs/readme/sonne-und-mond.png" width="400" alt="Sonne und Mond"> |
-| **Regenradar** (Deutschland und Umgebung) | |
-| <img src="docs/readme/regenradar.png" width="400" alt="Regenradar"> | |
+| **Regenradar** (Deutschland und Umgebung) | **7 Tage** |
+| <img src="docs/readme/regenradar.png" width="400" alt="Regenradar"> | <img src="docs/readme/tage.png" width="400" alt="7 Tage"> |
+| **Sonne und Mond** | |
+| <img src="docs/readme/sonne-und-mond.png" width="400" alt="Sonne und Mond"> | |
 
 Alle Bilder zeigen Beispielwetter, gezeichnet vom Code der Firmware.
 
@@ -55,7 +55,7 @@ Im Heimnetz unter `http://weather-station.local`, im Setup-WLAN unter `http://19
 | Einstellung | Bedeutung | Standard |
 |---|---|---|
 | Orte | bis zu acht, Suche nach Name oder Postleitzahl | keiner |
-| Ansichten | Jetzt, 24 Stunden, 7 Tage, Sonne und Mond, Regenradar, einzeln an oder aus | alle |
+| Ansichten | Jetzt, 24 Stunden, Regenradar, 7 Tage, Sonne und Mond, einzeln an oder aus | alle |
 | Automatisch wechseln | nächste Ansicht nach bis zu 120 Sekunden | aus |
 | Temperatur | °C oder °F | °C |
 | Wind | km/h, m/s oder mph | km/h |

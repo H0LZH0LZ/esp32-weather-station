@@ -38,6 +38,8 @@ nicht `main`; das gilt auch für den automatischen Bau.
   Höchst- und Tiefstwert, Symbole alle vier Stunden. Weitere Ansichten im gleichen Raster, Kästen nur für Wichtiges.
 - **„Jetzt“ ausgerichtet:** Symbol, Temperatur und Tabelle haben dieselbe Mitte (y = 72), die Tabelle steht bündig über der
   vierten Kachel. `Canvas::text` richtet nach dem ersten bzw. letzten sichtbaren Pixel aus.
+- **Reihenfolge der Ansichten** (Wunsch des Nutzers): Jetzt, 24 Stunden, Regenradar, 7 Tage, Sonne und Mond. Sie steht in
+  `VIEW_ORDER` (`station/views.h`) und `ORDER` (`web/index.html`); die Nummern der Ansichten bleiben fest, weil sie gespeichert sind.
 - **Tasks:** Anzeige und Tasten auf Kern 1, WLAN mit Webserver und Abruf je ein Task auf Kern 0. Gemeinsame Daten nur als
   Kopie über `state::`, `feed::get`, `net::info`. `net::` sonst nur aus dem Netzwerk-Task aufrufen.
 - Alle gespeicherten Orte werden geladen (höchstens 8 × 96 Abfragen am Tag), ein Ortswechsel wirkt dadurch sofort.

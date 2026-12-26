@@ -171,9 +171,9 @@ button.del{background:var(--card2);color:var(--err);border-color:var(--err)}butt
 <div id="views">
 <div class="chk"><input type="checkbox" id="vw0"><label for="vw0" data-i="vw0">Jetzt</label></div>
 <div class="chk"><input type="checkbox" id="vw1"><label for="vw1" data-i="vw1">24 Stunden</label></div>
+<div class="chk"><input type="checkbox" id="vw4"><label for="vw4" data-i="vw4">Regenradar</label></div>
 <div class="chk"><input type="checkbox" id="vw2"><label for="vw2" data-i="vw2">7 Tage</label></div>
 <div class="chk"><input type="checkbox" id="vw3"><label for="vw3" data-i="vw3">Sonne und Mond</label></div>
-<div class="chk"><input type="checkbox" id="vw4"><label for="vw4" data-i="vw4">Regenradar</label></div>
 <small data-i="h_radar">Radar nur für Deutschland und Umgebung. Für andere Orte wird die Ansicht übersprungen.</small>
 </div>
 <label for="auto" data-i="auto">Automatisch wechseln</label>
@@ -327,8 +327,9 @@ async function shot(){clearTimeout(shotT);let ok=false;
  clearTimeout(shotT);shotT=setTimeout(shot,document.hidden?2000:ok?(window.DEMO?80:700):3000)}
 // ---- Ansicht wechseln: wischen, Punkte, Pfeile, Pfeiltasten (wie bei der Oszilloskop-Uhr) ----
 const VNAMES=()=>[T('Jetzt','Now'),T('24 Stunden','24 hours'),T('7 Tage','7 days'),T('Sonne und Mond','Sun and moon'),T('Regenradar','Rain radar')];
+const ORDER=[0,1,4,2,3];   // wie VIEW_ORDER in station/views.h
 let cur=-1,avail=[];
-function dots(h){if(h){const [v,m]=h.split('/').map(Number);cur=v;avail=VNAMES().map((n,i)=>i).filter(i=>m>>i&1)}
+function dots(h){if(h){const [v,m]=h.split('/').map(Number);cur=v;avail=ORDER.filter(i=>m>>i&1)}
  const l=$('dotList'),key=avail.join()+lang;
  if(l.dataset.key!==key){l.dataset.key=key;l.replaceChildren(...avail.map(i=>{const b=document.createElement('button');b.type='button';b.className='dot';b.dataset.v=i;b.setAttribute('aria-label',VNAMES()[i]);b.addEventListener('click',()=>go(i,0));return b}))}
  [...l.children].forEach(b=>+b.dataset.v===cur?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current'));

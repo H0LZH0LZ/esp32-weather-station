@@ -5,7 +5,10 @@
 #include "radar.h"
 #include "weather.h"
 
+// Die Nummern sind im Gerät gespeichert und bleiben fest. Geblättert wird in der Reihenfolge VIEW_ORDER
 enum class View : uint8_t { Now, Hours, Days, Sky, Radar, Count };
+static constexpr View VIEW_ORDER[] = {View::Now, View::Hours, View::Radar, View::Days, View::Sky};
+static_assert(sizeof VIEW_ORDER / sizeof *VIEW_ORDER == size_t(View::Count), "jede Ansicht genau einmal");
 
 // Was die Radaransicht zeigt: Daten oder, solange data leer ist, den Grund dafür
 struct RadarInfo {

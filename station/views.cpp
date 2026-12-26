@@ -232,11 +232,11 @@ static void viewDays(Canvas& c, const Theme& t, const Weather& w, const Options&
     const int weekday = int((d.start + 12 * 3600 + w.utcOffset) / 86400 % 7);      // Mittag: unabhängig von der Zeitumstellung
     c.text(MARGIN, base, FONT_TEXT, i == first ? tr(o, "Heute", "Today") : (o.lang == Lang::De ? DE : EN)[weekday], t.text);
     drawIcon(c, t, codeInfo(d.code).sky, true, ICON, y + 1, 18, ms);
-    if (d.rain >= 0.05f) {
-      fmtNumber(num, sizeof num, d.rain, 1, o.lang);
-      snprintf(a, sizeof a, "%s mm", num);
-      c.text(RAIN, base, FONT_SMALL, a, t.muted, Align::Right);
-    }
+    // Trocken: "0 mm" in Grau, fehlender Wert: Strich, Regen: hervorgehoben
+    const bool wet = d.rain >= 0.05f;
+    fmtNumber(num, sizeof num, wet ? d.rain : isnan(d.rain) ? NAN : 0, wet ? 1 : 0, o.lang);
+    snprintf(a, sizeof a, isnan(d.rain) ? "%s" : "%s mm", num);
+    c.text(RAIN, base, FONT_SMALL, a, wet ? t.text : t.muted, Align::Right);
     fmtTemp(a, sizeof a, d.min, o);
     c.text(LOW, base, FONT_TEXT, a, t.muted, Align::Right);
     fmtTemp(a, sizeof a, d.max, o);
