@@ -911,8 +911,7 @@ window.addEventListener('afterprint', function () {
   function update() {
     if (!running) { return; }
     D.set('lang', lang() === 'en' ? 1 : 0);
-    var p = [['München', 48.137, 11.575], ['Köln', 50.938, 6.96], ['Hamburg', 53.551, 9.993], ['Oberstdorf', 47.41, 10.279], ['Freiburg', 47.997, 7.842], ['Passau', 48.567, 13.432]][scene];
-    D.scene(scene, night, p[0], p[1], p[2]);
+    D.scene(scene, night, 'München', 48.137, 11.575);   // Musterstandort für alle Bilder
     draw(true);
   }
   onLang.push(function () {

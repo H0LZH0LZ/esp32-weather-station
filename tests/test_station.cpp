@@ -299,9 +299,7 @@ static void testRadar(const Options& de, const Options& en) {
       sampleRadar(r, Scene(s), false, at[0], at[1]);
       layout(w, en, SAMPLE_NOW, "Radar Szene " + std::to_string(s), int(View::Radar));
     }
-  float lat, lon;
-  samplePlace(Scene::Rain, lat, lon);
-  sampleRadar(r, Scene::Rain, false, lat, lon);
+  sampleRadar(r, Scene::Rain, false, SAMPLE_LAT, SAMPLE_LON);
   check(r.here(r.nowFrame(SAMPLE_NOW)) > 0, "Beispielregen am Ort");
   for (uint32_t ms = 0; ms < 9200; ms += 300) {
     TextLog log;
