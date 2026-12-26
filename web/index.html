@@ -113,13 +113,13 @@ h2.coll[aria-expanded=false]+*{display:none}
 /* Live-Bild des Displays */
 .pcb{width:fit-content;max-width:100%;margin:12px auto 0;padding:4px;background:#0c0c0e;border-radius:10px;box-shadow:inset 0 0 0 1px #2a2a2e}
 #lcd{display:block;width:640px;max-width:100%;height:auto;aspect-ratio:320/170;image-rendering:pixelated;background:#000;border-radius:2px}
-.pcb{overflow:hidden}#lcd{cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}#lcd.drag{cursor:grabbing}
+.win{overflow:hidden;border-radius:2px}#lcd{cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}#lcd.drag{cursor:grabbing}
 .dots{display:flex;align-items:center;justify-content:center;margin:2px 0 0}
 .dots button{width:44px;height:44px;margin:0;padding:0;border:0;background:transparent;color:var(--mute);font-size:24px;font-weight:300;line-height:1;display:flex;align-items:center;justify-content:center}
 .dots button:hover{filter:none}@media(hover:hover){.dots button:hover{background:var(--hov)}}
 .dots .dot{width:34px}.dots .dot::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute);opacity:.35;transition:transform .2s}
 .dots .dot[aria-current=true]::before{background:var(--acc);opacity:1;transform:scale(1.4)}
-.cap{text-align:center}.pbtn button{touch-action:manipulation;-webkit-user-select:none;user-select:none}.dw{max-width:496px;margin:12px auto 0}.pbtn{max-width:496px;margin:0 auto}.pbtn button{margin-top:10px}
+.cap{text-align:center}.pbtn button{touch-action:manipulation;-webkit-user-select:none;user-select:none}.dw{display:flex;gap:12px;max-width:496px;margin:12px auto 0}.dw>div{flex:1;min-width:0}.pbtn{max-width:496px;margin:0 auto}.pbtn button{margin-top:10px}
 .val{min-width:3.6em}
 main select{width:100%;min-height:44px;padding:0 10px;font:inherit;font-size:17px;font-weight:400;color:var(--fg);background:var(--card2);border:1px solid var(--line);border-bottom-color:var(--mute);border-radius:var(--rad)}
 .list li.tap>span:first-child small{margin:0;font-size:13px}
@@ -141,7 +141,7 @@ button.del{background:var(--card2);color:var(--err);border-color:var(--err)}butt
 <div id="shade"></div>
 <main>
 <!--DEMO-->
-<div class="pcb"><canvas id="lcd" width="320" height="170" tabindex="0" role="img" aria-label="Live-Bild, wischen oder Pfeiltasten wechseln die Ansicht / Live view, swipe or use the arrow keys to change the view"></canvas></div>
+<div class="pcb"><div class="win"><canvas id="lcd" width="320" height="170" tabindex="0" role="img" aria-label="Live-Bild, wischen oder Pfeiltasten wechseln die Ansicht / Live view, swipe or use the arrow keys to change the view"></canvas></div></div>
 <div class="dots" id="dots"><button type="button" id="prev">‹</button><span id="dotList" style="display:flex"></span><button type="button" id="next">›</button></div>
 <small class="cap" id="cap"></small>
 <div class="btns pbtn"><button type="button" class="sec" data-k="boot" data-i="bBoot">BOOT: nächste Ansicht</button><button type="button" class="sec" data-k="key" data-i="bKey">KEY: nächster Ort</button></div>
@@ -348,7 +348,7 @@ lcd.addEventListener('pointerup',drop);lcd.addEventListener('pointercancel',drop
 document.querySelectorAll('[data-k]').forEach(b=>{let t=0;const go=async long=>{if(await post('/api/button',{k:b.dataset.k,long:long?1:0},true)){setTimeout(shot,150);if(b.dataset.k==='key')setTimeout(load,200)}};
  b.addEventListener('pointerdown',()=>{t=Date.now()});b.addEventListener('contextmenu',e=>e.preventDefault());
  b.addEventListener('click',()=>{go(t&&Date.now()-t>=700);t=0})});
-if(window.DEMO){const w=()=>{const m=$('dweather').value;$('dtime').hidden=m==='live';demoWeather(m,$('dn1').checked?1:0)};$('dweather').addEventListener('change',w);$('dtime').addEventListener('change',w)}
+if(window.DEMO){const w=()=>{const m=$('dweather').value;$('dtime').hidden=m==='live';demoWeather(m,+$('dnight').value)};$('dweather').addEventListener('change',w);$('dtime').addEventListener('change',w)}
 // ---- Einstellungen: jedes Bedienelement heißt wie sein Schlüssel in station/settings.h ----
 const RANGES=['auto','bright','nbright'],CHECKS=['night','flip'],HOURS=['nfrom','nto'],SEGS=[...document.querySelectorAll('[data-s]')],VIEWS=[0,1,2,3,4].map(i=>$('vw'+i));
 HOURS.forEach(k=>{for(let h=0;h<24;h++)$(k).add(new Option('',h))});

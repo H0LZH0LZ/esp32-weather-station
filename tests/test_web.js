@@ -119,7 +119,7 @@ const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 55.758
   await lw(() => /Radar geladen: Neustadt/.test(document.querySelector('#log').textContent) || (loadLog(), false), 'echtes Radar geladen');
   await l.waitForTimeout(300); check(l.radars === 1, 'Radar nur einmal geladen'); if (out) await l.locator('#lcd').screenshot({ path: path.join(out, 'radar.png') });
   const shotNow = () => l.evaluate(() => { let h = 0; for (const v of px) h = (h * 31 + v) | 0; return h; }), was = await shotNow();
-  await l.selectOption('#dweather', '3'); await l.click('label[for=dn1]'); await l.waitForTimeout(400); check(was !== await shotNow(), 'Beispielwetter umgeschaltet');
+  await l.selectOption('#dweather', '3'); await l.selectOption('#dnight', '1'); await l.waitForTimeout(400); check(was !== await shotNow(), 'Beispielwetter umgeschaltet');
   check(!l.errors.length, 'echte Werte: ' + l.errors);
   const h = await open({ ...sizes.desktop }, '?lang=de');
   await h.hover('[data-k=key]'); await h.mouse.down(); await h.waitForTimeout(800); await h.mouse.up(); await h.waitForTimeout(500);
@@ -175,10 +175,11 @@ const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 55.758
     check(!dead.length, name + ': tote Sprungziele ' + dead);
     const mixed = await page.evaluate(l => [...document.querySelectorAll('[data-l]')].filter(e => (e.dataset.l === l) !== !!e.getClientRects().length && !e.closest('nav,thead,.closed,esp-web-install-button')).length, lang);
     check(!mixed, name + ': Sprachen gemischt ' + mixed);
-    const thin = await page.evaluate(() => [...document.querySelectorAll('#pick button,.demobtn,.dots button')].filter(e => e.getBoundingClientRect().height < 43.5).length);
+    const thin = await page.evaluate(() => [...document.querySelectorAll('#pick select,.demobtn,.dots button')].filter(e => e.getBoundingClientRect().height < 43.5).length);
     check(!thin, name + ': Tippflächen zu klein');
     if (out) await page.screenshot({ path: path.join(out, name + '.png'), fullPage: true });
-    if (size === 'desktop') { await page.click('#pick [data-s="3"]'); await page.click('#night'); await page.click('#allBtn'); check(await page.locator('.grp.closed').count() === 8, name + ': alle einklappen'); await page.click('#nav a[href="#technik"]'); check(await page.isVisible('#technik ~ section'), name + ': Menü öffnet Abschnitt'); }
+    if (size === 'desktop') { const pic = () => page.evaluate(() => document.querySelector('.lcd').toDataURL()), p0 = await pic(); await page.selectOption('#weather', '3'); const p1 = await pic(); await page.selectOption('#night', '1'); check(p0 !== p1 && p1 !== await pic(), name + ': Wetter und Tageszeit umschalten');
+      await page.selectOption('#sLang', lang === 'de' ? 'en' : 'de'); check(await page.inputValue('#weather') === '3' && await page.inputValue('#night') === '1', name + ': Auswahl bleibt beim Sprachwechsel'); await page.selectOption('#sLang', lang); await page.click('#allBtn'); check(await page.locator('.grp.closed').count() === 8, name + ': alle einklappen'); await page.click('#nav a[href="#technik"]'); check(await page.isVisible('#technik ~ section'), name + ': Menü öffnet Abschnitt'); }
     check(!errors.length, name + ': ' + errors); check(!foreign.length, name + ': fremde Adressen ' + foreign);
   }))));
   // Blättern: Pfeile, Punkte, Tasten, Finger, Maus

@@ -155,9 +155,9 @@ h2.coll::after{content:"";margin-left:auto;margin-right:12px;width:8px;height:8p
 .demobtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-top:8px;padding:8px 18px;border-radius:var(--rad);background:var(--acc);color:var(--accfg);font-weight:600;text-decoration:none}
 .demobtn:hover{filter:brightness(1.1)}
 
-.pick{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 0 14px}
-.pick button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:var(--rad);background:var(--card2);font-size:15px;cursor:pointer}
-.pick button:hover{background:var(--hov)}.pick button[aria-pressed=true]{background:var(--acc);color:var(--accfg);font-weight:600}
+.pick{display:flex;gap:12px;max-width:420px;margin:0 auto 14px}
+.pick label{flex:1;min-width:0;font-size:13px;color:var(--mute)}
+.pick select{display:block;width:100%;min-height:44px;margin-top:4px;padding:0 10px;font-size:16px;color:var(--fg);background:var(--card2);border:1px solid var(--line);border-radius:var(--rad)}
 @media (max-width:640px){.hero{padding:20px 16px}}
 
 /* Kacheln „Links & Dokumente“ */
@@ -309,14 +309,9 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
       <figcaption data-l="de"><b>Regenradar</b>Eine Stunde zurück und eine voraus</figcaption><figcaption data-l="en"><b>Rain radar</b>One hour back and one ahead</figcaption></figure>
     </div>
     <div class="dots" id="dots"><button type="button" id="prev">‹</button><button type="button" id="next">›</button></div>
-    <div class="pick" id="pick" role="group" aria-label="Beispielwetter / Sample weather">
-     <button type="button" data-s="0" aria-pressed="false"><span data-l="de">Sonne</span><span data-l="en">Sun</span></button>
-     <button type="button" data-s="1" aria-pressed="true"><span data-l="de">Wolken</span><span data-l="en">Clouds</span></button>
-     <button type="button" data-s="2" aria-pressed="false"><span data-l="de">Regen</span><span data-l="en">Rain</span></button>
-     <button type="button" data-s="3" aria-pressed="false"><span data-l="de">Schnee</span><span data-l="en">Snow</span></button>
-     <button type="button" data-s="4" aria-pressed="false"><span data-l="de">Gewitter</span><span data-l="en">Thunderstorm</span></button>
-     <button type="button" data-s="5" aria-pressed="false"><span data-l="de">Nebel</span><span data-l="en">Fog</span></button>
-     <button type="button" id="night" aria-pressed="false"><span data-l="de">Nacht</span><span data-l="en">Night</span></button>
+    <div class="pick" id="pick">
+     <label><span data-l="de">Wetter</span><span data-l="en">Weather</span><select id="weather"></select></label>
+     <label><span data-l="de">Tageszeit</span><span data-l="en">Time of day</span><select id="night"></select></label>
     </div>
     <p style="text-align:center;font-size:14px" data-l="de">Beispielwetter, gezeichnet vom selben Code wie auf dem Board.</p>
     <p style="text-align:center;font-size:14px" data-l="en">Sample weather, drawn by the same code as on the board.</p>
@@ -924,17 +919,18 @@ window.addEventListener('afterprint', function () {
     dots.forEach(function (d, i) { d.setAttribute('aria-label', T(NAMES[i][0], NAMES[i][1])); });
     $('#prev').setAttribute('aria-label', T('Vorige Ansicht', 'Previous view'));
     $('#next').setAttribute('aria-label', T('Nächste Ansicht', 'Next view'));
+    [['#weather', [['Sonne', 'Sun'], ['Wolken', 'Clouds'], ['Regen', 'Rain'], ['Schnee', 'Snow'], ['Gewitter', 'Thunderstorm'], ['Nebel', 'Fog']], scene],
+     ['#night', [['Tag', 'Day'], ['Nacht', 'Night']], night ? 1 : 0]].forEach(function (f) {
+      var e = $(f[0]);
+      e.innerHTML = '';
+      f[1].forEach(function (n, i) { e.add(new Option(T(n[0], n[1]), i)); });
+      e.value = f[2];
+    });
     $('#noShow').textContent = T('Die Anzeige kann in diesem Browser nicht gestartet werden.', 'The display cannot be started in this browser.');
     update();
   });
-  $$('#pick [data-s]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      scene = +b.getAttribute('data-s');
-      $$('#pick [data-s]').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
-      update();
-    });
-  });
-  $('#night').addEventListener('click', function () { night = !night; $('#night').setAttribute('aria-pressed', night ? 'true' : 'false'); update(); });
+  $('#weather').addEventListener('change', function () { scene = +this.value; update(); });
+  $('#night').addEventListener('change', function () { night = this.value === '1'; update(); });
   if (!window.WeatherDisplay) { fail(); return; }
   try { D = new WeatherDisplay(); } catch (e) { fail(); return; }
   D.ready.then(function () {
