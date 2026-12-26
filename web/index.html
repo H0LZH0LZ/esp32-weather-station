@@ -158,6 +158,12 @@ button.del{background:var(--card2);color:var(--err);border-color:var(--err)}butt
 <small data-i="h_q">Name oder Postleitzahl, danach den Treffer antippen. Bis zu 8 Orte. Die Suche läuft in diesem Browser und braucht Internet.</small>
 </form>
 <ul class="list" id="hits"></ul>
+<button type="button" class="sec" id="locBtn" data-i="loc">Aktuellen Standort verwenden</button>
+<form id="f_loc" autocomplete="off" hidden>
+<label for="locName" data-i="locName">Name für diesen Standort</label>
+<div class="inl"><input type="text" id="locName" maxlength="40" required><button type="submit" data-i="save">Speichern</button></div>
+<small id="locAt"></small>
+</form>
 </section>
 
 <h2 id="s_view" data-i="view">Ansichten</h2>
@@ -245,6 +251,7 @@ button.del{background:var(--card2);color:var(--err);border-color:var(--err)}butt
 // Texte: Deutsch steht im HTML, Englisch kommt aus EN (Schlüssel = data-i).
 const EN={title:'Weather Station',appear:'Appearance',secs:'Sections',help:'Help',proj:'Project page ↗',bBoot:'BOOT: next view',bKey:'KEY: next place',h_btn:'Hold as on the board: BOOT shows the Wi-Fi info, KEY changes the brightness.',
 place:'Places',places:'Saved places',q:'Find a place',search:'Search',h_q:'Name or postcode, then tap the match. Up to 8 places. The search runs in this browser and needs internet access.',
+loc:'Use current location',locName:'Name for this location',
 view:'Views',vw0:'Now',vw1:'24 hours',vw2:'7 days',vw3:'Sun and moon',vw4:'Rain radar',h_radar:'Radar covers Germany and its surroundings only. For other places the view is skipped.',auto:'Switch automatically',
 unit:'Units',fahr:'Temperature',wind:'Wind',h12:'Time',hh0:'24 hours',hh1:'12 hours',
 disp:'Display',theme:'Colours',th0:'Dark',th1:'Light',th2:'Follow the sun',bright:'Brightness',h_bright:'On the board: long-press KEY.',night:'Dim at night',nfrom:'From',nto:'To',nbright:'Brightness at night',h_nbright:'Pressing a button brightens the display for 15 seconds.',flip:'Rotate image by 180°',
@@ -378,15 +385,33 @@ function places(c){const u=$('places');u.replaceChildren();
  c.places.forEach((p,i)=>{const cur=i===c.cur,e=li(p.name+(cur?' · '+T('wird angezeigt','shown'):''),cur?'cur':''),box=document.createElement('span'),mk=(t,f)=>{const b=document.createElement('button');b.type='button';b.className='sec';b.textContent=t;b.setAttribute('aria-label',t+': '+p.name);b.addEventListener('click',f);box.append(b)};
   box.className='act';if(!cur)mk(T('Anzeigen','Show'),async()=>{if(await post('/api/place/select',{i}))load()});
   mk(T('Löschen','Delete'),async()=>{if(confirm(T('„'+p.name+'“ löschen?','Delete “'+p.name+'”?'))&&await post('/api/place/delete',{i}))load()});e.append(box);u.append(e)})}
+function real(){if(window.DEMO){$('dweather').value='live';$('dweather').dispatchEvent(new Event('change'))}}   // Demo: neuer Ort mit echten Werten
 $('f_place').addEventListener('submit',async e=>{e.preventDefault();const u=$('hits'),q=$('q').value.trim();if(q.length<2){note(false,T('Mindestens 2 Zeichen','At least 2 characters'));return}
  $('qBtn').disabled=true;u.replaceChildren();
  try{const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=8&format=json&language='+lang+'&name='+encodeURIComponent(q));if(!r.ok)throw 0;
   const hits=(await r.json()).results||[];if(!hits.length)u.append(li(T('Nichts gefunden','No match'),'msg'));
   hits.forEach(h=>{const e=li('','tap'),s=e.firstChild,sm=document.createElement('small');s.textContent=h.name;sm.textContent=[...new Set([h.admin3||h.admin2,h.admin1,h.country])].filter(x=>x&&x!==h.name).join(', ');s.append(sm);
-   e.tabIndex=0;e.setAttribute('role','button');const pick=async()=>{if(await post('/api/place',{name:h.name,lat:h.latitude.toFixed(4),lon:h.longitude.toFixed(4)})){u.replaceChildren();$('q').value='';if(window.DEMO){$('dweather').value='live';$('dweather').dispatchEvent(new Event('change'))}load()}};
+   e.tabIndex=0;e.setAttribute('role','button');const pick=async()=>{if(await post('/api/place',{name:h.name,lat:h.latitude.toFixed(4),lon:h.longitude.toFixed(4)})){u.replaceChildren();$('q').value='';real();load()}};
    e.addEventListener('click',pick);e.addEventListener('keydown',k=>{if(k.key==='Enter'||k.key===' '){k.preventDefault();pick()}});u.append(e)})}
  catch(x){note(false,st&&!st.online?T('Kein Internet: zuerst das WLAN einrichten, dann im Heimnetz den Ort suchen','No internet: set up the Wi-Fi first, then search from your home network'):T('Suche nicht möglich, hat dieses Gerät Internet?','Search failed, is this device online?'))}
  $('qBtn').disabled=false});
+// Standort: Browser geben ihn nur an HTTPS-Seiten heraus. Am Gerät (HTTP) hilft darum die Seite standort/ der
+// Projektseite (web/locate.html) und kommt mit #ort=Breite,Länge hierher zurück. Gespeichert wird erst nach Bestätigung.
+let spot=null;
+function located(lat,lon){spot={lat:lat.toFixed(2),lon:lon.toFixed(2)};$('f_loc').hidden=false;$('locName').value=T('Mein Standort','My location');
+ $('locAt').textContent=T('Gefunden, auf etwa 1 km gerundet: ','Found, rounded to about 1 km: ')+[spot.lat,spot.lon].join(' / ').replace(/\./g,lang==='de'?',':'.').replace(/-/g,'−');
+ tog($('s_place'),true);$('f_loc').scrollIntoView({block:'center'});$('locName').focus({preventScroll:true});$('locName').select()}
+function fromHash(){const m=/^#ort=(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(location.hash);if(!m)return;
+ history.replaceState(null,'',location.pathname+location.search);if(Math.abs(m[1])<=90&&Math.abs(m[2])<=180)located(+m[1],+m[2])}
+$('locBtn').addEventListener('click',()=>{
+ if(!window.isSecureContext){if(st&&!st.online){note(false,T('Zuerst das WLAN einrichten, dann im Heimnetz den Standort suchen','Set up the Wi-Fi first, then use your location from your home network'));return}
+  location.href='https://h0lzh0lz.github.io/esp32-weather-station/standort/?lang='+lang+'&back='+encodeURIComponent(location.origin+'/');return}
+ const b=$('locBtn');b.disabled=true;
+ navigator.geolocation.getCurrentPosition(p=>{b.disabled=false;located(p.coords.latitude,p.coords.longitude)},
+  e=>{b.disabled=false;note(false,e.code===1?T('Zugriff auf den Standort ist nicht erlaubt','Access to the location is not allowed'):T('Standort nicht gefunden, bitte noch einmal versuchen','Location not found, please try again'))},{timeout:20000,maximumAge:600000})});
+$('f_loc').addEventListener('submit',async e=>{e.preventDefault();const name=$('locName').value.trim();if(!name||!spot)return;
+ if(await post('/api/place',{name,lat:spot.lat,lon:spot.lon})){spot=null;$('f_loc').hidden=true;real();load()}});
+addEventListener('hashchange',fromHash);
 // ---- WLAN ----
 const MSG={ok:['Gespeichert ✓','Saved ✓'],invalid:['Name 1–32 Zeichen, Passwort leer oder 8–63 Zeichen','Name 1–32 characters, password empty or 8–63 characters'],
  full:['Liste voll (8 Netze), bitte erst eins löschen','List full (8 networks), please delete one first'],notfound:['Nicht gefunden','Not found'],
@@ -434,5 +459,5 @@ $('refBtn').addEventListener('click',()=>post('/api/refresh',{}));
 $('defBtn').addEventListener('click',async()=>{if(!confirm(T('Einstellungen auf Standard zurücksetzen?','Reset settings to defaults?')))return;
  try{const r=await fetch('/api/defaults',{method:'POST'});if(!r.ok)throw 0;show(await r.json());note(true,T('Zurückgesetzt ✓','Reset ✓'))}catch(e){note(false,T('Keine Antwort vom Gerät','No answer from the device'))}});
 $('wipeBtn').addEventListener('click',()=>{if(confirm(T('Wirklich alles löschen, auch Orte und WLAN?','Really erase everything, including places and Wi-Fi?')))post('/api/reset',{})});
-setLang(lang,true);if(window.DEMO)send({lang:lang==="en"?1:0},true);else load();loadStatus();shot();spy();
+setLang(lang,true);if(window.DEMO)send({lang:lang==="en"?1:0},true);else load();loadStatus();shot();spy();fromHash();
 </script></body></html>

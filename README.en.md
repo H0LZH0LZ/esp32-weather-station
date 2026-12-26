@@ -34,7 +34,7 @@ Only the T-Display-S3 with the 1.9″ LCD (ST7789) is supported, not the AMOLED,
 
 1. Connect your phone to the Wi-Fi **Weather-Station** (no password).
 2. Open `http://192.168.4.1` and enter your own network under **Wi-Fi**.
-3. Back in your home network, open `http://weather-station.local` and search for your place under **Places**.
+3. Back in your home network, open `http://weather-station.local` and search for your place or use your current location under **Places**.
 
 ## Operation
 

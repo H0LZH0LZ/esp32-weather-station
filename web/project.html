@@ -413,7 +413,7 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
 <div class="step"><b class="n">2</b><div>Die Einstellungsseite öffnet sich meist von selbst, sonst <code>http://192.168.4.1</code> aufrufen.</div></div>
 <div class="step"><b class="n">3</b><div>Unter <b>WLAN</b> das eigene Netz suchen, antippen, Passwort eingeben und speichern.</div></div>
 <div class="step"><b class="n">4</b><div>Das Handy wieder mit dem Heimnetz verbinden und <code>http://weather-station.local</code> öffnen. Klappt das nicht: Das Display zeigt auch die IP-Adresse.</div></div>
-<div class="step"><b class="n">5</b><div>Unter <b>Orte</b> deinen Ort suchen und antippen.</div></div>
+<div class="step"><b class="n">5</b><div>Unter <b>Orte</b> deinen Ort suchen und antippen oder <b>Aktuellen Standort verwenden</b>.</div></div>
 <h3>Mit PlatformIO</h3><p>Für eigene Änderungen. Bibliotheken und Compiler lädt PlatformIO beim ersten Bauen selbst.</p><pre><code>git clone https://github.com/H0LZH0LZ/esp32-weather-station
 cd esp32-weather-station
 pio run -t upload</code></pre>
@@ -435,7 +435,7 @@ pio run -t upload</code></pre>
 <div class="step"><b class="n">2</b><div>The settings page usually opens by itself, otherwise go to <code>http://192.168.4.1</code>.</div></div>
 <div class="step"><b class="n">3</b><div>Under <b>Wi-Fi</b>, search for your network, tap it, enter the password and save.</div></div>
 <div class="step"><b class="n">4</b><div>Reconnect the phone to your home network and open <code>http://weather-station.local</code>. If that fails, the display also shows the IP address.</div></div>
-<div class="step"><b class="n">5</b><div>Under <b>Places</b>, search for your place and tap it.</div></div>
+<div class="step"><b class="n">5</b><div>Under <b>Places</b>, search for your place and tap it, or <b>use your current location</b>.</div></div>
 <h3>With PlatformIO</h3><p>For your own changes. PlatformIO fetches libraries and compiler on the first build.</p><pre><code>git clone https://github.com/H0LZH0LZ/esp32-weather-station
 cd esp32-weather-station
 pio run -t upload</code></pre>
@@ -481,7 +481,7 @@ pio run -t upload</code></pre>
 <li><b>Flüssig trotz Abruf:</b> WLAN, Webserver und Abruf laufen getrennt von der Anzeige auf dem zweiten Prozessorkern.</li>
 <li><b>Wetterdaten:</b> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, alle 15 Minuten für jeden gespeicherten Ort, verschlüsselt und mit geprüftem Zertifikat. Bei Fehlern wächst der Abstand bis zum nächsten Versuch von 30 Sekunden auf 15 Minuten.</li>
 <li><b>Regenradar:</b> Daten des <a href="https://www.dwd.de/" target="_blank" rel="noopener">Deutscher Wetterdienst</a> über <a href="https://brightsky.dev/" target="_blank" rel="noopener">Bright Sky</a>, alle 10 Minuten für den angezeigten Ort, nur wenn die Ansicht eingeschaltet ist.</li>
-<li><b>Datenschutz:</b> Das Gerät schickt nur Koordinaten an Open-Meteo und den Kartenausschnitt an Bright Sky und fragt die Uhrzeit bei <code>pool.ntp.org</code> und <code>time.google.com</code> ab. Die Ortssuche läuft in deinem Browser.</li>
+<li><b>Datenschutz:</b> Das Gerät schickt nur Koordinaten an Open-Meteo und den Kartenausschnitt an Bright Sky und fragt die Uhrzeit bei <code>pool.ntp.org</code> und <code>time.google.com</code> ab. Die Ortssuche läuft in deinem Browser. Deinen aktuellen Standort fragt nur der Browser ab, und nur, wenn du es willst. Er wird auf etwa 1 km gerundet auf dem Gerät gespeichert.</li>
 <li><b>Mondphase:</b> auf dem Gerät berechnet.</li></ul>
 <h3>Selbst bauen</h3>
 <pre><code>pio run -t upload               # Firmware
@@ -494,7 +494,7 @@ node tests/test_web.js          # Seiten in Chromium prüfen</code></pre>
 <li><b>Smooth while loading:</b> Wi-Fi, web server and downloads run apart from the display on the second processor core.</li>
 <li><b>Weather data:</b> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, every 15 minutes for each saved place, encrypted and with a verified certificate. After errors the wait before the next attempt grows from 30 seconds to 15 minutes.</li>
 <li><b>Rain radar:</b> data from <a href="https://www.dwd.de/" target="_blank" rel="noopener">Deutscher Wetterdienst</a> via <a href="https://brightsky.dev/" target="_blank" rel="noopener">Bright Sky</a>, every 10 minutes for the place shown, only while the view is switched on.</li>
-<li><b>Privacy:</b> the device only sends coordinates to Open-Meteo and the map section to Bright Sky, and gets the time from <code>pool.ntp.org</code> and <code>time.google.com</code>. The place search runs in your browser.</li>
+<li><b>Privacy:</b> the device only sends coordinates to Open-Meteo and the map section to Bright Sky, and gets the time from <code>pool.ntp.org</code> and <code>time.google.com</code>. The place search runs in your browser. Your current location is only requested by the browser, and only if you ask for it. It is stored on the device rounded to about 1 km.</li>
 <li><b>Moon phase:</b> calculated on the device.</li></ul>
 <h3>Build it yourself</h3>
 <pre><code>pio run -t upload               # firmware
@@ -513,6 +513,7 @@ node tests/test_web.js          # check the pages in Chromium</code></pre>
 <tr><td data-th="Problem">Board wird beim Installieren nicht gefunden</td><td data-th="Abhilfe">Datenkabel verwenden (viele USB-C-Kabel laden nur). Sonst <kbd>BOOT</kbd> halten, <kbd>RST</kbd> drücken, <kbd>BOOT</kbd> loslassen und neu versuchen.</td></tr>
 <tr><td data-th="Problem"><code>weather-station.local</code> geht nicht</td><td data-th="Abhilfe"><kbd>BOOT</kbd> lang drücken und die angezeigte IP-Adresse benutzen. Manche Router und Gastnetze lassen <code>.local</code>-Namen nicht durch.</td></tr>
 <tr><td data-th="Problem">Ortssuche meldet kein Internet</td><td data-th="Abhilfe">Im Setup-WLAN hat das Handy meist kein Internet. Erst das WLAN einrichten, dann im Heimnetz den Ort suchen.</td></tr>
+<tr><td data-th="Problem">Aktueller Standort geht nicht</td><td data-th="Abhilfe">Im Browser und in den Einstellungen des Handys den Zugriff auf den Standort erlauben. Am Gerät führt der Knopf kurz auf eine Hilfsseite dieser Projektseite, weil Browser den Standort nur an verschlüsselte Seiten geben.</td></tr>
 <tr><td data-th="Problem">Setup-WLAN erscheint wieder</td><td data-th="Abhilfe">Kein gespeichertes Netz ist erreichbar. Der ESP32 kann nur 2,4 GHz.</td></tr>
 <tr><td data-th="Problem">„Kein Wetter“ oder altes Alter in der Kopfzeile</td><td data-th="Abhilfe">Unter <b>Status</b> und <b>Protokoll</b> steht der Grund. „Daily API request limit exceeded“ heißt, dass über deine Internetadresse zu viele Abfragen liefen; am nächsten Tag geht es wieder.</td></tr>
 <tr><td data-th="Problem">Passwort des Setup-WLANs vergessen</td><td data-th="Abhilfe"><kbd>BOOT</kbd> lang drücken, das Display zeigt es an.</td></tr>
@@ -525,6 +526,7 @@ node tests/test_web.js          # check the pages in Chromium</code></pre>
 <tr><td data-th="Problem">Board not found while installing</td><td data-th="Fix">Use a data cable (many USB-C cables only charge). Otherwise hold <kbd>BOOT</kbd>, press <kbd>RST</kbd>, release <kbd>BOOT</kbd> and try again.</td></tr>
 <tr><td data-th="Problem"><code>weather-station.local</code> does not work</td><td data-th="Fix">Long-press <kbd>BOOT</kbd> and use the IP address shown. Some routers and guest networks block <code>.local</code> names.</td></tr>
 <tr><td data-th="Problem">Place search reports no internet</td><td data-th="Fix">On the setup Wi-Fi your phone usually has no internet access. Set up the Wi-Fi first, then search from your home network.</td></tr>
+<tr><td data-th="Problem">Current location does not work</td><td data-th="Fix">Allow access to the location in the browser and in the phone settings. On the device, the button briefly leads to a helper page of this project page, because browsers only give the location to encrypted pages.</td></tr>
 <tr><td data-th="Problem">The setup Wi-Fi shows up again</td><td data-th="Fix">No saved network is in range. The ESP32 only supports 2.4 GHz.</td></tr>
 <tr><td data-th="Problem">“No weather” or an old age in the header</td><td data-th="Fix"><b>Status</b> and <b>Log</b> give the reason. “Daily API request limit exceeded” means that too many requests came from your internet address; it works again the next day.</td></tr>
 <tr><td data-th="Problem">Forgot the setup Wi-Fi password</td><td data-th="Fix">Long-press <kbd>BOOT</kbd>, the display shows it.</td></tr>

@@ -9,7 +9,7 @@ const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 55.758
 (async () => {
   const server = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]), f = path.join(root, path.normalize(u.endsWith('/') ? u + 'index.html' : u));
     fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'Content-Type': { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.woff2': 'font/woff2', '.json': 'application/json' }[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); }).listen(0);
-  const url = `http://127.0.0.1:${server.address().port}/`, browser = await chromium.launch();
+  const url = `http://127.0.0.1:${server.address().port}/`, browser = await chromium.launch({ args: ['--host-resolver-rules=MAP weather-station.local 127.0.0.1'] });
   const open = async (o, query, { block, limit, time } = {}) => {
     const ctx = await browser.newContext(o), page = await ctx.newPage();
     page.errors = []; page.forecasts = 0;
@@ -128,6 +128,38 @@ const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 55.758
   check(w0 !== await h.evaluate(() => px.reduce((a, v) => (a * 31 + v) | 0, 0)), 'BOOT lang: WLAN-Info'); if (out) await h.locator('#lcd').screenshot({ path: path.join(out, 'info.png') });
   const lim = await open({ ...sizes.handy }, '?lang=de', { limit: true }); await lim.selectOption('#dweather', 'live');
   await lim.waitForFunction(() => { loadStatus(); return /Daily API request limit/.test(document.querySelector('#status').textContent); }, null, { polling: 300, timeout: 4000 }).then(() => check(true), () => check(false, 'Abfragegrenze wird angezeigt'));
+
+  // Aktueller Standort: direkt (sichere Seite) und über die Hilfsseite (Gerät im Heimnetz, HTTP)
+  const HERE = { latitude: 50.93812, longitude: 6.95999 }, HELP = 'https://h0lzh0lz.github.io';
+  const saved = async (page, name) => { await page.waitForFunction(n => document.querySelector('#places .cur')?.textContent.startsWith(n), name, { timeout: 4000 }).catch(() => {});
+    return page.evaluate(() => cfg.places[cfg.cur]); };
+  const s1 = await open({ ...sizes.handy, geolocation: HERE, permissions: ['geolocation'] }, '?lang=de');
+  await s1.click('#locBtn'); await s1.waitForSelector('#f_loc:not([hidden])', { timeout: 4000 });
+  check(await s1.inputValue('#locName') === 'Mein Standort' && /50,94 \/ 6,96/.test(await s1.textContent('#locAt')), 'Standort gefunden und gerundet');
+  if (out) await s1.screenshot({ path: path.join(out, 'standort.png') });
+  await s1.fill('#locName', 'Zuhause'); await s1.click('#f_loc button'); let spot = await saved(s1, 'Zuhause');
+  check(spot.name === 'Zuhause' && spot.lat === 50.94 && spot.lon === 6.96 && !await s1.isVisible('#f_loc'), 'Standort gespeichert: ' + JSON.stringify(spot));
+  check(!s1.errors.length, 'Standort: ' + s1.errors);
+  const s2 = await open({ ...sizes.handy }, '?lang=de'); await s2.click('#locBtn');
+  await s2.waitForFunction(() => /nicht erlaubt|nicht gefunden/.test(document.querySelector('#msg').textContent), null, { timeout: 4000 }).then(() => check(true), () => check(false, 'Standort verweigert: Hinweis'));
+
+  const ctx3 = await browser.newContext({ ...sizes.handy, geolocation: HERE, locale: 'de-DE' }), s3 = await ctx3.newPage(), device = url.replace('127.0.0.1', 'weather-station.local'), seen = [];
+  await ctx3.grantPermissions(['geolocation'], { origin: HELP });
+  await ctx3.route(HELP + '/**', r => { const u = new URL(r.request().url()); seen.push(u.href); const f = path.join(root, u.pathname.replace('/esp32-weather-station', '').replace(/\/$/, '/index.html')); return r.fulfill({ path: f }); });
+  // Die Demo steht hier für das Gerät: sie liegt auf dem Testserver unter demo/, das Gerät unter /
+  await ctx3.route(device, r => r.fulfill({ path: path.join(root, 'demo/index.html'), contentType: 'text/html; charset=utf-8' }));
+  await s3.goto(device); await s3.waitForFunction(() => cfg && st); check(!await s3.evaluate(() => isSecureContext), 'Testseite ist wie das Gerät unverschlüsselt');
+  await s3.click('#locBtn'); await s3.waitForURL(HELP + '/**'); check((await s3.textContent('#t')).includes('weather-station.local'), 'Hilfsseite nennt das Ziel');
+  if (out) await s3.screenshot({ path: path.join(out, 'hilfsseite.png') });
+  await s3.click('#go'); await s3.waitForURL(device + '**'); await s3.waitForSelector('#f_loc:not([hidden])', { timeout: 4000 });
+  check(!s3.url().includes('ort='), 'Standort steht nicht mehr in der Adresse'); check(!seen.some(u => /50\.9|6\.9/.test(u)), 'Standort geht nicht an die Hilfsseite');
+  await s3.click('#f_loc button'); spot = await saved(s3, 'Mein Standort'); check(spot.name === 'Mein Standort' && spot.lat === 50.94 && spot.lon === 6.96, 'Standort am Gerät gespeichert: ' + JSON.stringify(spot));
+  for (const [back, ok] of [['https://boese.example/', 0], ['http://boese.example/', 0], ['http://192.168.178.42/', 1], ['http://192.168.boese.example/', 0], ['http://weather-station.local@boese.example/', 0], ['http://weather-station.local.boese.example/', 0],
+    ['http://10.0.0.5/x?y', 1], ['http://172.32.0.1/', 0], ['http://172.20.0.1/', 1], ['http://8.8.8.8/', 0], ['javascript:alert(1)', 0], ['', 0]]) {
+    await s3.goto(HELP + '/esp32-weather-station/standort/?lang=de&back=' + encodeURIComponent(back));
+    check(await s3.isVisible('#go') === !!ok, 'Rücksprung nach ' + back);
+  }
+  await s3.goto(device + '#ort=99,400'); await s3.waitForFunction(() => cfg); check(!await s3.isVisible('#f_loc'), 'unsinniger Standort wird ignoriert');
 
   // Projektseite
   await Promise.all(Object.entries(sizes).flatMap(([size, o]) => ['light', 'dark'].flatMap(colorScheme => ['de', 'en'].map(async lang => {

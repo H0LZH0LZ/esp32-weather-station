@@ -3,6 +3,7 @@
 
   station/webpage.h   Einstellungsseite des Geräts (gzip) und Schrift, gehört ins Repository
   site/               Projektseite, dazu demo/ (dieselbe Einstellungsseite mit simuliertem Gerät)
+                      und standort/ (Standortsuche für das Gerät)
 
 Aufruf:  python3 tools/gen_pages.py emu.wasm    (macht tools/build_web.sh)
 """
@@ -57,6 +58,8 @@ def main():
         "<!--DEMO-->", '<p class="demo" data-i="demo"><b>Demo:</b> Das ist die Seite, die dein Board ausliefert. Das Gerät ist simuliert. Ortssuche und echte Werte kommen von Open-Meteo, das echte Radar von Bright Sky, alles andere bleibt in diesem Browser.</p>')
     (SITE / "demo").mkdir(parents=True, exist_ok=True)
     (SITE / "demo/index.html").write_text(demo, encoding="utf-8")
+    (SITE / "standort").mkdir(exist_ok=True)
+    (SITE / "standort/index.html").write_text(read("web/locate.html"), encoding="utf-8")
     (SITE / "display.js").write_text(display, encoding="utf-8")
     # Versionskennung, damit Browser nach einer Änderung nicht die alte Datei benutzen
     tag = hashlib.sha256(display.encode()).hexdigest()[:8]

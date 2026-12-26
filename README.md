@@ -34,7 +34,7 @@ Unterstützt wird nur das T-Display-S3 mit 1,9″-LCD (ST7789), nicht die AMOLED
 
 1. Handy mit dem WLAN **Weather-Station** verbinden (ohne Passwort).
 2. `http://192.168.4.1` öffnen, unter **WLAN** das eigene Netz eintragen.
-3. Zurück im Heimnetz `http://weather-station.local` öffnen und unter **Orte** den Ort suchen.
+3. Zurück im Heimnetz `http://weather-station.local` öffnen und unter **Orte** den Ort suchen oder den aktuellen Standort verwenden.
 
 ## Bedienung
 
