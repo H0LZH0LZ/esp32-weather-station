@@ -156,7 +156,10 @@ const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 55.758
     const still = () => page.evaluate(async () => {   // bis sich 250 ms lang nichts mehr bewegt
       const s = document.querySelector('#shows'); let last = -1, since = Date.now();
       while (Date.now() - since < 250) { if (s.scrollLeft !== last) { last = s.scrollLeft; since = Date.now(); } await new Promise(f => setTimeout(f, 30)); } });
-    const at = async (i, what) => { await page.waitForTimeout(500); await still(); const [dot, pos] = await page.evaluate(() => { const s = document.querySelector('#shows'); return [[...document.querySelectorAll('.dot')].findIndex(d => d.getAttribute('aria-current')), s.scrollLeft / s.clientWidth]; });
+    const at = async (i, what) => {
+      // auf langsamen Rechnern stockt das Blättern unterwegs: bis zu 5 s auf die Endlage warten, dann erst messen
+      await page.waitForFunction(i => { const s = document.querySelector('#shows'); return Math.abs(s.scrollLeft / s.clientWidth - i) < 0.02; }, i, { timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(500); await still(); const [dot, pos] = await page.evaluate(() => { const s = document.querySelector('#shows'); return [[...document.querySelectorAll('.dot')].findIndex(d => d.getAttribute('aria-current')), s.scrollLeft / s.clientWidth]; });
       check(dot === i && Math.abs(pos - i) < 0.02, `Blättern ${size}, ${what}: Punkt ${dot}, Lage ${pos.toFixed(2)} statt ${i}`); };
     await at(0, 'Anfang');
     await page.click('#next'); await at(1, 'Pfeil vor');
