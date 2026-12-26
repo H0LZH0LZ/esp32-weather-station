@@ -116,6 +116,7 @@ main>h1 .ttl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Gruppen */
 .grp>h2{display:flex;align-items:center;gap:10px;min-height:52px;margin:0;padding:0 2px;font-size:18px;font-weight:700;
  scroll-margin-top:calc(var(--hh) + var(--sat))}
+h1 .ver{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:var(--rad);background:var(--acc);color:var(--accfg);font-size:12px;font-weight:600;letter-spacing:.02em;vertical-align:2px}
 .grp>h2 .num{color:var(--mute);font-weight:600;min-width:18px}
 .grp>section{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);margin:0 0 20px;padding:6px 16px}
 h2.coll{cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;border-radius:var(--rad)}
@@ -134,8 +135,9 @@ h2.coll::after{content:"";margin-left:auto;margin-right:12px;width:8px;height:8p
 .intro{padding:0!important}
 .hero{padding:24px;border-top:4px solid var(--acc)}
 .hero p{margin:0 0 10px}
+.hero .lead{margin-top:18px}
 .hero .ht{font-size:26px;font-weight:700;line-height:1.2;text-wrap:balance}
-.shows{display:flex;max-width:654px;margin:20px auto 0;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;cursor:grab;border-radius:12px}
+.shows{display:flex;max-width:654px;margin:0 auto;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;cursor:grab;border-radius:12px}
 .shows::-webkit-scrollbar{display:none}
 .shows.drag{cursor:grabbing;scroll-snap-type:none;user-select:none;-webkit-user-select:none}
 .shows figure{flex:0 0 100%;min-width:0;scroll-snap-align:center;scroll-snap-stop:always}
@@ -281,7 +283,7 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
 </nav>
 
 <main>
- <h1><span class="ttl"><span data-l="de">Wetterstation</span><span data-l="en">Weather Station</span></span></h1>
+ <h1><span class="ttl"><span data-l="de">Wetterstation</span><span data-l="en">Weather Station</span><span class="ver">v__VERSION__</span></span></h1>
 
  <div class="grp" id="g-projekt">
   <h2 id="projekt"><span data-l="de">Projekt</span><span data-l="en">Project</span>
@@ -289,9 +291,6 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
   </h2>
   <section class="intro">
    <div class="hero">
-    <p class="ht"><span data-l="de">Wetter und Vorhersage auf dem kleinen Display</span><span data-l="en">Weather and forecast on a small display</span></p>
-    <p data-l="de">Eine Wetterstation für das LILYGO T-Display-S3: fünf Ansichten, bis zu acht Orte, eingerichtet im Browser. Ohne API-Schlüssel, ohne Konto.</p>
-    <p data-l="en">A weather station for the LILYGO T-Display-S3: five views, up to eight places, set up in the browser. No API key, no account.</p>
     <div class="shows" id="shows" tabindex="0" role="group" aria-label="Ansichten: wischen oder Pfeiltasten / Views: swipe or arrow keys">
      <figure><canvas class="lcd" width="320" height="170" role="img" aria-label="Jetzt / Now"></canvas>
       <figcaption data-l="de"><b>Jetzt</b>Alles Wichtige auf einen Blick</figcaption><figcaption data-l="en"><b>Now</b>Everything important at a glance</figcaption></figure>
@@ -317,6 +316,11 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
     <p style="text-align:center;font-size:14px" data-l="de">Beispielwetter, gezeichnet vom selben Code wie auf dem Board.</p>
     <p style="text-align:center;font-size:14px" data-l="en">Sample weather, drawn by the same code as on the board.</p>
     <p class="msg warn" id="noShow" hidden></p>
+    <div class="lead">
+    <p class="ht"><span data-l="de">Wetter und Vorhersage auf dem kleinen Display</span><span data-l="en">Weather and forecast on a small display</span></p>
+    <p data-l="de">Eine Wetterstation für das LILYGO T-Display-S3: fünf Ansichten, bis zu acht Orte, eingerichtet im Browser. Ohne API-Schlüssel, ohne Konto.</p>
+    <p data-l="en">A weather station for the LILYGO T-Display-S3: five views, up to eight places, set up in the browser. No API key, no account.</p>
+    </div>
     <p class="go"><a class="demobtn" href="demo/" target="_blank" rel="noopener"><span data-l="de">Demo öffnen: mit echtem Wetter für deinen Ort</span><span data-l="en">Open the demo: with real weather for your place</span> ↗</a></p>
    </div>
   </section>

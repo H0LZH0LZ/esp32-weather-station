@@ -7,7 +7,11 @@ set up in the browser. The data comes from [Open-Meteo](https://open-meteo.com/)
 
 <p align="center"><img src="docs/img/vorschau.gif" width="480" alt="The views of the weather station"></p>
 
-**Project page** with demo and browser install: <https://h0lzh0lz.github.io/esp32-weather-station/?lang=en>
+**[Project page with browser installation](https://h0lzh0lz.github.io/esp32-weather-station/?lang=en)** · **[Demo](https://h0lzh0lz.github.io/esp32-weather-station/demo/?lang=en)**
+
+> **Status:** firmware, display and pages are checked on a PC, but not yet tested on the board.
+
+## Features
 
 | Now | 24 hours |
 |:---:|:---:|
@@ -19,10 +23,7 @@ set up in the browser. The data comes from [Open-Meteo](https://open-meteo.com/)
 
 All pictures show sample weather, drawn by the firmware's own code.
 
-> **Status:** firmware, display and pages are checked on a PC and in the browser, but have not been tested on a
-> real T-Display-S3 yet.
-
-## Install
+## Installation
 
 - **In the browser:** open the [project page](https://h0lzh0lz.github.io/esp32-weather-station/?lang=en#installation) in
   Chrome or Edge on a computer, *Install firmware*. For an update, leave *Erase device* unticked to keep your settings.
@@ -30,7 +31,7 @@ All pictures show sample weather, drawn by the firmware's own code.
 
 Only the T-Display-S3 with the 1.9″ LCD (ST7789) is supported, not the AMOLED, Pro or Long version.
 
-## Set up
+### Set up
 
 1. Connect your phone to the Wi-Fi **Weather-Station** (no password).
 2. Open `http://192.168.4.1` and enter your own network under **Wi-Fi**.
@@ -45,11 +46,10 @@ Only the T-Display-S3 with the 1.9″ LCD (ST7789) is supported, not the AMOLED,
 
 On the settings page: places, views and automatic switching, units (°C/°F, km/h, m/s, mph, 12/24 hours),
 dark, light or following the sun, brightness, dimming at night, up to 8 Wi-Fi networks, live view, status, log, reset.
-[Demo without a board](https://h0lzh0lz.github.io/esp32-weather-station/demo/?lang=en)
 
 The page has no password of its own: anyone on the same Wi-Fi can change the display.
 
-## Development
+## Building it yourself
 
 ```bash
 pip install platformio ziglang pillow fonttools

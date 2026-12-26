@@ -7,7 +7,11 @@ eingerichtet im Browser. Die Daten kommen von [Open-Meteo](https://open-meteo.co
 
 <p align="center"><img src="docs/img/vorschau.gif" width="480" alt="Die Ansichten der Wetterstation"></p>
 
-**Projektseite** mit Demo und Installation im Browser: <https://h0lzh0lz.github.io/esp32-weather-station/>
+**[Projektseite mit Installation im Browser](https://h0lzh0lz.github.io/esp32-weather-station/?lang=de)** · **[Demo](https://h0lzh0lz.github.io/esp32-weather-station/demo/?lang=de)**
+
+> **Stand:** Firmware, Anzeige und Seiten sind am PC geprüft, aber noch nicht am Board getestet.
+
+## Funktionen
 
 | Jetzt | 24 Stunden |
 |:---:|:---:|
@@ -19,10 +23,7 @@ eingerichtet im Browser. Die Daten kommen von [Open-Meteo](https://open-meteo.co
 
 Alle Bilder zeigen Beispielwetter, gezeichnet vom Code der Firmware.
 
-> **Stand:** Firmware, Anzeige und Seiten sind am PC und im Browser geprüft, aber noch nicht auf einem
-> echten T-Display-S3 getestet.
-
-## Installieren
+## Installation
 
 - **Im Browser:** [Projektseite](https://h0lzh0lz.github.io/esp32-weather-station/#installation) in Chrome oder Edge am
   Computer öffnen, *Firmware installieren*. Bei einem Update *Gerät löschen* nicht ankreuzen, dann bleiben die Einstellungen erhalten.
@@ -30,7 +31,7 @@ Alle Bilder zeigen Beispielwetter, gezeichnet vom Code der Firmware.
 
 Unterstützt wird nur das T-Display-S3 mit 1,9″-LCD (ST7789), nicht die AMOLED-, Pro- oder Long-Version.
 
-## Einrichten
+### Einrichten
 
 1. Handy mit dem WLAN **Weather-Station** verbinden (ohne Passwort).
 2. `http://192.168.4.1` öffnen, unter **WLAN** das eigene Netz eintragen.
@@ -45,11 +46,10 @@ Unterstützt wird nur das T-Display-S3 mit 1,9″-LCD (ST7789), nicht die AMOLED
 
 Auf der Einstellungsseite: Orte, Ansichten und automatischer Wechsel, Einheiten (°C/°F, km/h, m/s, mph, 12/24 Stunden),
 dunkel, hell oder nach Sonnenstand, Helligkeit, Nachtabsenkung, bis zu 8 WLANs, Live-Bild, Status, Protokoll, Zurücksetzen.
-[Demo ohne Board](https://h0lzh0lz.github.io/esp32-weather-station/demo/)
 
 Die Seite hat kein eigenes Passwort: Wer im selben WLAN ist, kann die Anzeige verstellen.
 
-## Entwickeln
+## Selbst bauen
 
 ```bash
 pip install platformio ziglang pillow fonttools
