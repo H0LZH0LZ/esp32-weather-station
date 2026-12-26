@@ -18,7 +18,7 @@ nicht `main`; das gilt auch für den automatischen Bau.
   Danach immer `bash tools/build_web.sh`: erzeugt `station/webpage.h` (committen, der automatische Bau prüft das) und `site/`
   (nicht im Repository).
 - `web/ewt/` – ESP Web Tools auf Deutsch, gebaut mit `tools/ewt-de/`, übernommen aus esp32-mini-cpu.
-- `.github/workflows/web.yml` – prüft und baut jeden Push, veröffentlicht nur `master`. Version: `FIRMWARE_VERSION` in `station/config.h`.
+- `.github/workflows/web.yml` – prüft und baut jeden Push, veröffentlicht nur `master`. Version: zählt selbst, siehe unten.
 - Neue Einstellung: Zeile in `PARAMS` (`station/settings.h`), Bedienelement mit gleichem Schlüssel in `web/index.html`.
 - `src/`, `include/` – unveränderte Vorlage (Umgebung `lilygo-t-display-s3`, braucht `include/secrets.h`). Löschen, sobald
   die neue Firmware am Board bestätigt ist.
@@ -133,3 +133,9 @@ Das neue Projekt bleibt trotzdem **eigenständig**: Übernommener Code wird hine
 - Fertige, geprüfte Änderungen in diesem Repository ohne Rückfrage nach `master` pushen und damit veröffentlichen (Vorgabe des
   Nutzers vom 26.12.2026). Nur als Fast-Forward, nie mit Force-Push.
 - Kleine Entscheidungen triffst du selbst und nennst sie kurz. Frage nur, wenn es ohne mich nicht weitergeht.
+
+
+## Version (gilt für alle ESP-Projekte)
+- `tools/version.py` zählt die letzte Stelle mit jedem Commit an Code oder Webseite selbst hoch. **Nicht von Hand erhöhen.**
+- Nur für größere Schritte die Grundversion `FIRMWARE_VERSION` in `station/config.h` setzen, letzte Stelle dabei `0` (neue Funktion: `1.3.0`, großer Umbau: `2.0.0`).
+- Commits des automatischen Baus enthalten „neu gebaut“ und zählen nicht. Diese Worte sonst in keiner Commit-Nachricht verwenden.

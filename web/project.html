@@ -116,6 +116,7 @@ main>h1 .ttl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Gruppen */
 .grp>h2{display:flex;align-items:center;gap:10px;min-height:52px;margin:0;padding:0 2px;font-size:18px;font-weight:700;
  scroll-margin-top:calc(var(--hh) + var(--sat))}
+h1 .ver{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:var(--rad);background:var(--acc);color:var(--accfg);font-size:12px;font-weight:600;letter-spacing:.02em;vertical-align:2px}
 .grp>h2 .num{color:var(--mute);font-weight:600;min-width:18px}
 .grp>section{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);margin:0 0 20px;padding:6px 16px}
 h2.coll{cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;border-radius:var(--rad)}
@@ -134,8 +135,9 @@ h2.coll::after{content:"";margin-left:auto;margin-right:12px;width:8px;height:8p
 .intro{padding:0!important}
 .hero{padding:24px;border-top:4px solid var(--acc)}
 .hero p{margin:0 0 10px}
+.hero .lead{margin-top:18px}
 .hero .ht{font-size:26px;font-weight:700;line-height:1.2;text-wrap:balance}
-.shows{display:flex;max-width:654px;margin:20px auto 0;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;cursor:grab;border-radius:12px}
+.shows{display:flex;max-width:654px;margin:0 auto;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;cursor:grab;border-radius:12px}
 .shows::-webkit-scrollbar{display:none}
 .shows.drag{cursor:grabbing;scroll-snap-type:none;user-select:none;-webkit-user-select:none}
 .shows figure{flex:0 0 100%;min-width:0;scroll-snap-align:center;scroll-snap-stop:always}
@@ -281,7 +283,7 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
 </nav>
 
 <main>
- <h1><span class="ttl"><span data-l="de">Wetterstation</span><span data-l="en">Weather Station</span></span></h1>
+ <h1><span class="ttl"><span data-l="de">Wetterstation</span><span data-l="en">Weather Station</span><span class="ver">v__VERSION__</span></span></h1>
 
  <div class="grp" id="g-projekt">
   <h2 id="projekt"><span data-l="de">Projekt</span><span data-l="en">Project</span>
@@ -289,9 +291,6 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
   </h2>
   <section class="intro">
    <div class="hero">
-    <p class="ht"><span data-l="de">Wetter und Vorhersage auf dem kleinen Display</span><span data-l="en">Weather and forecast on a small display</span></p>
-    <p data-l="de">Eine Wetterstation für das LILYGO T-Display-S3: fünf Ansichten, bis zu acht Orte, eingerichtet im Browser. Ohne API-Schlüssel, ohne Konto.</p>
-    <p data-l="en">A weather station for the LILYGO T-Display-S3: five views, up to eight places, set up in the browser. No API key, no account.</p>
     <div class="shows" id="shows" tabindex="0" role="group" aria-label="Ansichten: wischen oder Pfeiltasten / Views: swipe or arrow keys">
      <figure><canvas class="lcd" width="320" height="170" role="img" aria-label="Jetzt / Now"></canvas>
       <figcaption data-l="de"><b>Jetzt</b>Alles Wichtige auf einen Blick</figcaption><figcaption data-l="en"><b>Now</b>Everything important at a glance</figcaption></figure>
@@ -317,6 +316,11 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
     <p style="text-align:center;font-size:14px" data-l="de">Beispielwetter, gezeichnet vom selben Code wie auf dem Board.</p>
     <p style="text-align:center;font-size:14px" data-l="en">Sample weather, drawn by the same code as on the board.</p>
     <p class="msg warn" id="noShow" hidden></p>
+    <div class="lead">
+    <p class="ht"><span data-l="de">Wetter und Vorhersage auf dem kleinen Display</span><span data-l="en">Weather and forecast on a small display</span></p>
+    <p data-l="de">Eine Wetterstation für das LILYGO T-Display-S3: fünf Ansichten, bis zu acht Orte, eingerichtet im Browser. Ohne API-Schlüssel, ohne Konto.</p>
+    <p data-l="en">A weather station for the LILYGO T-Display-S3: five views, up to eight places, set up in the browser. No API key, no account.</p>
+    </div>
     <p class="go"><a class="demobtn" href="demo/" target="_blank" rel="noopener"><span data-l="de">Demo öffnen: mit echtem Wetter für deinen Ort</span><span data-l="en">Open the demo: with real weather for your place</span> ↗</a></p>
    </div>
   </section>
@@ -470,6 +474,34 @@ pio run -t upload</code></pre>
 <p>The live view of the display is at the top. Swipe across it to change the view on the board as well. Every change applies at once and is saved.</p>
 <div class="note">The settings page has no password of its own: anyone on the same Wi-Fi can change the display. It never shows saved Wi-Fi passwords. You can set a password for the setup Wi-Fi.</div>
    </div>
+    <!-- einstellungen-tab -->
+    <h3><span data-l="de">Alle Einstellungen im Überblick</span><span data-l="en">All settings at a glance</span></h3>
+    <div class="tw" data-l="de"><table><thead><tr><th>Einstellung</th><th>Bedeutung</th><th>Standard</th></tr></thead><tbody>
+     <tr><td data-th="Einstellung">Orte</td><td data-th="Bedeutung">bis zu acht, Suche nach Name oder Postleitzahl</td><td data-th="Standard">keiner</td></tr>
+     <tr><td data-th="Einstellung">Ansichten</td><td data-th="Bedeutung">Jetzt, 24 Stunden, 7 Tage, Sonne und Mond, Regenradar, einzeln an oder aus</td><td data-th="Standard">alle</td></tr>
+     <tr><td data-th="Einstellung">Automatisch wechseln</td><td data-th="Bedeutung">nächste Ansicht nach bis zu 120 Sekunden</td><td data-th="Standard">aus</td></tr>
+     <tr><td data-th="Einstellung">Temperatur</td><td data-th="Bedeutung">°C oder °F</td><td data-th="Standard">°C</td></tr>
+     <tr><td data-th="Einstellung">Wind</td><td data-th="Bedeutung">km/h, m/s oder mph</td><td data-th="Standard">km/h</td></tr>
+     <tr><td data-th="Einstellung">Uhrzeit</td><td data-th="Bedeutung">24 oder 12 Stunden</td><td data-th="Standard">24 Stunden</td></tr>
+     <tr><td data-th="Einstellung">Farben</td><td data-th="Bedeutung">dunkel, hell oder nach Sonnenstand (tags hell, nachts dunkel)</td><td data-th="Standard">dunkel</td></tr>
+     <tr><td data-th="Einstellung">Helligkeit</td><td data-th="Bedeutung">5 bis 100 %; am Board mit KEY in vier Stufen: 100, 55, 25, 8 %</td><td data-th="Standard">100 %</td></tr>
+     <tr><td data-th="Einstellung">Nachts dunkler</td><td data-th="Bedeutung">mit Beginn, Ende und Helligkeit (0 = Display aus). Ein Tastendruck macht es für 15 Sekunden hell</td><td data-th="Standard">ein; 22 bis 6 Uhr, 15 %</td></tr>
+     <tr><td data-th="Einstellung">Bild um 180° drehen</td><td data-th="Bedeutung">für die USB-Buchse auf der anderen Seite</td><td data-th="Standard">aus</td></tr>
+     <tr><td data-th="Einstellung">Sprache</td><td data-th="Bedeutung">Deutsch oder Englisch, wechselt mit der Sprache der Seite</td><td data-th="Standard">Deutsch</td></tr>
+    </tbody></table></div>
+    <div class="tw" data-l="en"><table><thead><tr><th>Setting</th><th>Meaning</th><th>Default</th></tr></thead><tbody>
+     <tr><td data-th="Setting">Places</td><td data-th="Meaning">up to eight, search by name or postcode</td><td data-th="Default">none</td></tr>
+     <tr><td data-th="Setting">Views</td><td data-th="Meaning">now, 24 hours, 7 days, sun and moon, rain radar, each on or off</td><td data-th="Default">all</td></tr>
+     <tr><td data-th="Setting">Switch automatically</td><td data-th="Meaning">next view after up to 120 seconds</td><td data-th="Default">off</td></tr>
+     <tr><td data-th="Setting">Temperature</td><td data-th="Meaning">°C or °F</td><td data-th="Default">°C</td></tr>
+     <tr><td data-th="Setting">Wind</td><td data-th="Meaning">km/h, m/s or mph</td><td data-th="Default">km/h</td></tr>
+     <tr><td data-th="Setting">Time</td><td data-th="Meaning">24 or 12 hours</td><td data-th="Default">24 hours</td></tr>
+     <tr><td data-th="Setting">Colours</td><td data-th="Meaning">dark, light or following the sun (light by day, dark at night)</td><td data-th="Default">dark</td></tr>
+     <tr><td data-th="Setting">Brightness</td><td data-th="Meaning">5 to 100 %; on the board with KEY in four steps: 100, 55, 25, 8 %</td><td data-th="Default">100 %</td></tr>
+     <tr><td data-th="Setting">Dim at night</td><td data-th="Meaning">with start, end and brightness (0 = display off). Pressing a button brightens it for 15 seconds</td><td data-th="Default">on; 22:00 to 6:00, 15 %</td></tr>
+     <tr><td data-th="Setting">Rotate image by 180°</td><td data-th="Meaning">for the USB socket on the other side</td><td data-th="Default">off</td></tr>
+     <tr><td data-th="Setting">Language</td><td data-th="Meaning">German or English, follows the language of the page</td><td data-th="Default">German</td></tr>
+    </tbody></table></div>
   </section>
  </div>
 
