@@ -36,6 +36,8 @@ nicht `main`; das gilt auch für den automatischen Bau.
 - Intern immer °C, km/h, hPa, mm, UTC; umgerechnet wird erst beim Anzeigen.
 - **Ruhiges Raster:** „Jetzt“ hat vier gleich breite Kacheln, daneben eine kleine Tabelle; „24 Stunden“ beschriftet nur
   Höchst- und Tiefstwert, Symbole alle vier Stunden. Weitere Ansichten im gleichen Raster, Kästen nur für Wichtiges.
+- **„Jetzt“ ausgerichtet:** Symbol, Temperatur und Tabelle haben dieselbe Mitte (y = 72), die Tabelle steht bündig über der
+  vierten Kachel. `Canvas::text` richtet nach dem ersten bzw. letzten sichtbaren Pixel aus.
 - **Tasks:** Anzeige und Tasten auf Kern 1, WLAN mit Webserver und Abruf je ein Task auf Kern 0. Gemeinsame Daten nur als
   Kopie über `state::`, `feed::get`, `net::info`. `net::` sonst nur aus dem Netzwerk-Task aufrufen.
 - Alle gespeicherten Orte werden geladen (höchstens 8 × 96 Abfragen am Tag), ein Ortswechsel wirkt dadurch sofort.
