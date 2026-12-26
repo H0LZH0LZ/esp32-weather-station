@@ -25,9 +25,13 @@ All pictures show sample weather, drawn by the firmware's own code.
 
 ## Installation
 
-- **In the browser:** open the [project page](https://h0lzh0lz.github.io/esp32-weather-station/?lang=en#installation) in
-  Chrome or Edge on a computer, *Install firmware*. For an update, leave *Erase device* unticked to keep your settings.
-- **PlatformIO:** `pio run -t upload`
+**Quick start:** two pages for printing, [English](docs/Quick-start.pdf) and [German](docs/Schnellstart.pdf)
+
+- **In the browser (easiest):** open the [project page](https://h0lzh0lz.github.io/esp32-weather-station/?lang=en#installation) in Chrome or Edge on a PC, connect the board, “Install firmware”. When updating, leave the erase box unticked to keep your settings.
+- **Arduino IDE:** unpack [WeatherStation.zip](https://h0lzh0lz.github.io/esp32-weather-station/arduino/WeatherStation.zip), open `WeatherStation/WeatherStation.ino`. Install “esp32 by Espressif” in the Boards Manager (checked with 3.3.12) and *LovyanGFX* 1.3.1 and *ArduinoJson* 7.4.2 in the Library Manager. Board *LilyGo T-Display-S3*, *USB CDC On Boot*: *Enabled*, upload.
+- **PlatformIO:** clone the repository, then `pio run -t upload`.
+
+Board not detected? Hold `BOOT`, press `RST`, release `BOOT` and try again.
 
 Only the T-Display-S3 with the 1.9″ LCD (ST7789) is supported, not the AMOLED, Pro or Long version.
 

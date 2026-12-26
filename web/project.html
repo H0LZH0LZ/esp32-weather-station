@@ -255,6 +255,7 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
  a.row{min-height:0}
  footer.copy{margin:0}
 }
+.lh{grid-column:1/-1;margin:10px 0 -4px;font-size:12.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -321,7 +322,6 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
     <p data-l="de">Eine Wetterstation für das LILYGO T-Display-S3: fünf Ansichten, bis zu acht Orte, eingerichtet im Browser. Ohne API-Schlüssel, ohne Konto.</p>
     <p data-l="en">A weather station for the LILYGO T-Display-S3: five views, up to eight places, set up in the browser. No API key, no account.</p>
     </div>
-    <p class="go"><a class="demobtn" href="demo/" target="_blank" rel="noopener"><span data-l="de">Demo öffnen: mit echtem Wetter für deinen Ort</span><span data-l="en">Open the demo: with real weather for your place</span> ↗</a></p>
    </div>
   </section>
  </div>
@@ -329,13 +329,20 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
  <div class="grp">
   <h2 id="links" class="coll" role="button" tabindex="0" aria-expanded="true"><span data-l="de">Links &amp; Dokumente</span><span data-l="en">Links &amp; documents</span></h2>
   <section class="tiles">
-   <a class="row" href="https://github.com/H0LZH0LZ/esp32-weather-station" target="_blank" rel="noopener"><span><span class="t">GitHub</span><small class="note" data-l="de">Quellcode</small><small class="note" data-l="en">Source code</small></span></a>
-   <a class="row" href="demo/" target="_blank" rel="noopener"><span><span class="t">Demo</span><small class="note" data-l="de">Einstellungsseite und Display im Browser</small><small class="note" data-l="en">Settings page and display in the browser</small></span></a>
-   <a class="row" href="#installation"><span><span class="t"><span data-l="de">Firmware installieren</span><span data-l="en">Install firmware</span></span><small class="note" data-l="de">Direkt aus dem Browser auf das Board</small><small class="note" data-l="en">Straight from the browser to the board</small></span></a>
-   <a class="row" data-l="de" href="https://github.com/H0LZH0LZ/esp32-weather-station/blob/master/README.md" target="_blank" rel="noopener"><span><span class="t">Anleitung (README)</span><small class="note">Kurzfassung auf GitHub</small></span></a>
-   <a class="row" data-l="en" href="https://github.com/H0LZH0LZ/esp32-weather-station/blob/master/README.en.md" target="_blank" rel="noopener"><span><span class="t">Guide (README)</span><small class="note">Short version on GitHub</small></span></a>
-   <a class="row" href="https://open-meteo.com/" target="_blank" rel="noopener"><span><span class="t">Open-Meteo</span><small class="note" data-l="de">Quelle der Wetterdaten</small><small class="note" data-l="en">Source of the weather data</small></span></a>
-   <a class="row" href="https://github.com/sfrechette/weather-micro-station" target="_blank" rel="noopener"><span><span class="t">Weather Micro Station</span><small class="note" data-l="de">Vorlage von Stéphane Fréchette</small><small class="note" data-l="en">Original by Stéphane Fréchette</small></span></a>
+   <a class="row" href="demo/" target="_blank" rel="noopener"><span><span class="t">Demo</span><small class="note"><span data-l="de">Display und Einstellungen im Browser, mit echtem Wetter für deinen Ort</span><span data-l="en">Display and settings in the browser, with real weather for your place</span></small></span></a>
+   <a class="row" data-l="de" href="https://github.com/H0LZH0LZ/esp32-weather-station" target="_blank" rel="noopener"><span><span class="t">GitHub</span><small class="note">Quellcode und Anleitung</small></span></a>
+   <a class="row" data-l="en" href="https://github.com/H0LZH0LZ/esp32-weather-station/blob/master/README.en.md" target="_blank" rel="noopener"><span><span class="t">GitHub</span><small class="note">Source code and guide</small></span></a>
+   <a class="row" data-l="de" href="Schnellstart.pdf" target="_blank"><span><span class="t">Schnellstart (PDF)</span><small class="note">Zwei Seiten A4 zum Ausdrucken</small></span></a>
+   <a class="row" data-l="en" href="Quick-start.pdf" target="_blank"><span><span class="t">Quick start (PDF)</span><small class="note">Two A4 pages for printing</small></span></a>
+   <p class="lh"><span data-l="de">Installieren</span><span data-l="en">Install</span></p>
+   <a class="row" href="#installation"><span><span class="t"><span data-l="de">Im Browser</span><span data-l="en">In the browser</span></span><small class="note"><span data-l="de">Fertige Firmware mit Chrome oder Edge aufspielen</span><span data-l="en">Install the ready-made firmware with Chrome or Edge</span></small></span></a>
+   <a class="row" data-l="de" href="#arduino"><span><span class="t">Arduino IDE</span><small class="note">ZIP laden, öffnen, hochladen</small></span></a>
+   <a class="row" data-l="en" href="#arduino-en"><span><span class="t">Arduino IDE</span><small class="note">Get the ZIP, open it, upload</small></span></a>
+   <a class="row" data-l="de" href="#platformio"><span><span class="t">PlatformIO</span><small class="note">Mit einem Befehl bauen und aufspielen</small></span></a>
+   <a class="row" data-l="en" href="#platformio-en"><span><span class="t">PlatformIO</span><small class="note">Build and upload with one command</small></span></a>
+   <p class="lh"><span data-l="de">Vorbilder und Quellen</span><span data-l="en">Inspiration and sources</span></p>
+   <a class="row" href="https://github.com/sfrechette/weather-micro-station" target="_blank" rel="noopener"><span><span class="t">Weather Micro Station</span><small class="note"><span data-l="de">Vorlage von Stéphane Fréchette</span><span data-l="en">Original by Stéphane Fréchette</span></small></span></a>
+   <a class="row" href="https://open-meteo.com/" target="_blank" rel="noopener"><span><span class="t">Open-Meteo</span><small class="note"><span data-l="de">Quelle der Wetterdaten</span><span data-l="en">Source of the weather data</span></small></span></a>
   </section>
  </div>
 
@@ -412,15 +419,21 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
 </esp-web-install-button></div>
 <div class="step"><b class="n">4</b><div>Bei der <b>ersten</b> Installation <b>Gerät löschen</b> ankreuzen. Bei einem <b>Update</b> nicht ankreuzen, dann bleiben WLAN, Orte und Einstellungen erhalten.</div></div>
 <div class="step"><b class="n">5</b><div>Zum Schluss <kbd>RST</kbd> drücken.</div></div>
+<h3 id="arduino">Mit der Arduino IDE</h3>
+<div class="step"><b class="n">1</b><div><a href="arduino/WeatherStation.zip" download>WeatherStation.zip</a> herunterladen und entpacken.</div></div>
+<div class="step"><b class="n">2</b><div>Im <b>Boardverwalter</b> „esp32 by Espressif“ installieren (geprüft mit 3.3.12), im <b>Bibliotheksverwalter</b> <b>LovyanGFX</b> 1.3.1 und <b>ArduinoJson</b> 7.4.2.</div></div>
+<div class="step"><b class="n">3</b><div><code>WeatherStation/WeatherStation.ino</code> öffnen, Board <b>LilyGo T-Display-S3</b> wählen, <b>USB CDC On Boot</b> auf „Enabled“ stellen und hochladen.</div></div>
+<h3 id="platformio">Mit PlatformIO</h3>
+<p>Für eigene Änderungen. Bibliotheken und Compiler lädt PlatformIO beim ersten Bauen selbst.</p><pre><code>git clone https://github.com/H0LZH0LZ/esp32-weather-station
+cd esp32-weather-station
+pio run -t upload</code></pre>
 <h3 id="einrichten">Einrichten</h3>
 <div class="step"><b class="n">1</b><div>Das Handy mit dem WLAN <b>Weather-Station</b> verbinden. Ab Werk ist es ohne Passwort.</div></div>
 <div class="step"><b class="n">2</b><div>Die Einstellungsseite öffnet sich meist von selbst, sonst <code>http://192.168.4.1</code> aufrufen.</div></div>
 <div class="step"><b class="n">3</b><div>Unter <b>WLAN</b> das eigene Netz suchen, antippen, Passwort eingeben und speichern.</div></div>
 <div class="step"><b class="n">4</b><div>Das Handy wieder mit dem Heimnetz verbinden und <code>http://weather-station.local</code> öffnen. Klappt das nicht: Das Display zeigt auch die IP-Adresse.</div></div>
 <div class="step"><b class="n">5</b><div>Unter <b>Orte</b> deinen Ort suchen und antippen oder <b>Aktuellen Standort verwenden</b>.</div></div>
-<h3>Mit PlatformIO</h3><p>Für eigene Änderungen. Bibliotheken und Compiler lädt PlatformIO beim ersten Bauen selbst.</p><pre><code>git clone https://github.com/H0LZH0LZ/esp32-weather-station
-cd esp32-weather-station
-pio run -t upload</code></pre>
+
    </div>
    <div data-l="en">
 <h3>In the browser</h3>
@@ -434,15 +447,21 @@ pio run -t upload</code></pre>
 </esp-web-install-button></div>
 <div class="step"><b class="n">4</b><div>On the <b>first</b> install, tick <b>Erase device</b>. For an <b>update</b> leave it unticked, then Wi-Fi, places and settings are kept.</div></div>
 <div class="step"><b class="n">5</b><div>Finally press <kbd>RST</kbd>.</div></div>
+<h3 id="arduino-en">With the Arduino IDE</h3>
+<div class="step"><b class="n">1</b><div>Download <a href="arduino/WeatherStation.zip" download>WeatherStation.zip</a> and unpack it.</div></div>
+<div class="step"><b class="n">2</b><div>In the <b>Boards Manager</b> install “esp32 by Espressif” (checked with 3.3.12), in the <b>Library Manager</b> <b>LovyanGFX</b> 1.3.1 and <b>ArduinoJson</b> 7.4.2.</div></div>
+<div class="step"><b class="n">3</b><div>Open <code>WeatherStation/WeatherStation.ino</code>, select the board <b>LilyGo T-Display-S3</b>, set <b>USB CDC On Boot</b> to “Enabled” and upload.</div></div>
+<h3 id="platformio-en">With PlatformIO</h3>
+<p>For your own changes. PlatformIO fetches libraries and compiler on the first build.</p><pre><code>git clone https://github.com/H0LZH0LZ/esp32-weather-station
+cd esp32-weather-station
+pio run -t upload</code></pre>
 <h3>Setting up</h3>
 <div class="step"><b class="n">1</b><div>Connect your phone to the Wi-Fi <b>Weather-Station</b>. It has no password by default.</div></div>
 <div class="step"><b class="n">2</b><div>The settings page usually opens by itself, otherwise go to <code>http://192.168.4.1</code>.</div></div>
 <div class="step"><b class="n">3</b><div>Under <b>Wi-Fi</b>, search for your network, tap it, enter the password and save.</div></div>
 <div class="step"><b class="n">4</b><div>Reconnect the phone to your home network and open <code>http://weather-station.local</code>. If that fails, the display also shows the IP address.</div></div>
 <div class="step"><b class="n">5</b><div>Under <b>Places</b>, search for your place and tap it, or <b>use your current location</b>.</div></div>
-<h3>With PlatformIO</h3><p>For your own changes. PlatformIO fetches libraries and compiler on the first build.</p><pre><code>git clone https://github.com/H0LZH0LZ/esp32-weather-station
-cd esp32-weather-station
-pio run -t upload</code></pre>
+
    </div>
   </section>
  </div>

@@ -18,6 +18,8 @@ ${ZIG:-python3 -m ziglang} c++ -target wasm32-wasi -O2 -std=c++17 -fno-exception
 python3 tools/gen_pages.py "$tmp/emu.wasm"
 version="$(python3 tools/version.py)"
 sed -i.bak "s/__VERSION__/$version/" site/index.html && rm site/index.html.bak
+python3 tools/make_arduino.py site/arduino
+cp docs/Schnellstart.pdf docs/Quick-start.pdf site/
 [ "${1:-}" = --firmware ] || exit 0
 
 # Vier Teile statt eines Gesamtimages, so bleiben gespeicherte Einstellungen bei einem Update erhalten
