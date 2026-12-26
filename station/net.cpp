@@ -1,10 +1,10 @@
 #include "net.h"
 #include <DNSServer.h>
-#include <ESPmDNS.h>
 #include <Preferences.h>
 #include <WiFi.h>
 #include "config.h"
 #include "log.h"
+#include "names.h"
 
 namespace net {
 namespace {
@@ -146,10 +146,8 @@ void begin() {
   load();
   WiFi.persistent(false);
   WiFi.setAutoReconnect(false);
-  WiFi.setHostname(HOSTNAME);
+  names::begin(HOSTNAME);
   WiFi.mode(WIFI_STA);
-  MDNS.begin(HOSTNAME);
-  MDNS.addService("http", "tcp", 80);
   reconnect();
 }
 
@@ -168,7 +166,7 @@ void loop(uint32_t now) {
       if (connected) {
         state = State::Online;
         since = now;
-        logbuf::add("Verbunden: http://%s.local oder http://%s", HOSTNAME, WiFi.localIP().toString().c_str());
+        logbuf::add("Verbunden: http://%s.local oder http://%s", names::host().c_str(), WiFi.localIP().toString().c_str());
         // Noch kurz offen lassen, damit die Seite im Setup-WLAN die neue Adresse zeigen kann
         if (ap) apUntil = (now + AP_LINGER_MS) | 1;
       } else if (now - since > JOIN_MS) {
@@ -219,7 +217,7 @@ static void publish(uint32_t now) {
   n.known  = netCount > 0;
   n.online = online();
   n.ap     = ap;
-  strlcpy(n.host, HOSTNAME, sizeof n.host);
+  strlcpy(n.host, names::host().c_str(), sizeof n.host);
   strlcpy(n.apName, AP_NAME, sizeof n.apName);
   if (n.online) {
     strlcpy(n.ssid, WiFi.SSID().c_str(), sizeof n.ssid);

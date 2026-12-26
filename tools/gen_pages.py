@@ -57,6 +57,8 @@ def main():
     demo = page.replace("/*MOCK*/", display + read("web/mock-api.js")).replace("<!--DEMOWEATHER-->", DEMO_WEATHER).replace(
         "<!--DEMO-->", '<p class="demo" data-i="demo"><b>Demo:</b> Das ist die Seite, die dein Board ausliefert. Das Gerät ist simuliert. Ortssuche und echte Werte kommen von Open-Meteo, das echte Radar von Bright Sky, alles andere bleibt in diesem Browser.</p>')
     (SITE / "demo").mkdir(parents=True, exist_ok=True)
+    screen = re.search(r'<div class="pcb">.*?</div>', demo).group()   # beim Wischen bleibt das Bild im Rahmen des Displays
+    demo = demo.replace(screen, '<div class="board">' + screen + "</div>")
     demo = demo.replace("</head>", "<style>\n" + read("web/board.css") + "</style></head>", 1)
     (SITE / "demo/index.html").write_text(demo, encoding="utf-8")
     (SITE / "standort").mkdir(exist_ok=True)

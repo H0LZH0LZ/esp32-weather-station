@@ -227,6 +227,11 @@ button.del{background:var(--card2);color:var(--err);border-color:var(--err)}butt
 <div class="inl"><input type="password" id="appw" autocomplete="new-password" maxlength="63"><button type="submit" class="sec" data-i="save">Speichern</button></div>
 <small data-i="h_appw">8–63 Zeichen, leer speichern = offen. Gilt ab dem nächsten Öffnen. Vergessen? BOOT lang drücken, das Display zeigt es an.</small>
 </form>
+<form id="f_host" autocomplete="off">
+<label for="host" data-i="host">Name im Netz</label>
+<div class="inl"><input type="text" id="host" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false" required><button type="submit" class="sec" data-i="save">Speichern</button></div>
+<small data-i="h_host">Buchstaben, Ziffern und Bindestrich. Mehrere Boards im selben Netz nummerieren sich selbst: Das erste heißt …-1.local, das nächste -2. Auf den Namen ohne Nummer hört das erste.</small>
+</form>
 </section>
 
 <h2 id="s_status">Status</h2>
@@ -257,7 +262,7 @@ unit:'Units',fahr:'Temperature',wind:'Wind',h12:'Time',hh0:'24 hours',hh1:'12 ho
 disp:'Display',theme:'Colours',th0:'Dark',th1:'Light',th2:'Follow the sun',bright:'Brightness',h_bright:'On the board: long-press KEY.',night:'Dim at night',nfrom:'From',nto:'To',nbright:'Brightness at night',h_nbright:'Pressing a button brightens the display for 15 seconds.',flip:'Rotate image by 180°',
 wifi:'Wi-Fi',h_wifi:'Enter your Wi-Fi here to reach this page in your home network at http://weather-station.local.',
 nets:'Saved networks',ssid:'Network name (SSID)',npw:'Password',h_npw:'Leave empty for open networks. Up to 8 networks, the board picks the strongest.',netsave:'Save network and connect',
-appw:'Password of the setup Wi-Fi',save:'Save',h_appw:'8–63 characters, save empty = open. Applies the next time it opens. Forgotten? Long-press BOOT, the display shows it.',
+appw:'Password of the setup Wi-Fi',save:'Save',host:'Name in the network',h_host:'Letters, digits and hyphens. Several boards on the same network number themselves: the first is called …-1.local, the next -2. The first one also answers to the name without a number.',h_appw:'8–63 characters, save empty = open. Applies the next time it opens. Forgotten? Long-press BOOT, the display shows it.',
 loading:'Loading …',refresh:'Load weather now',log:'Log',reset:'Reset',defs:'Settings to defaults',h_defs:'Places, Wi-Fi and language stay saved.',wipe:'Erase everything and restart',h_wipe:'Including places and Wi-Fi credentials. The device then opens the setup Wi-Fi “Weather-Station” again.',
 credit:'Weather data by Open-Meteo.com',credit2:'Radar: <a href="https://www.dwd.de/" target="_blank" rel="noopener">Deutscher Wetterdienst</a> via <a href="https://brightsky.dev/" target="_blank" rel="noopener">Bright Sky</a> (CC BY 4.0, processed)'};
 if(window.DEMO)Object.assign(EN,DEMO_EN);
@@ -413,7 +418,7 @@ $('f_loc').addEventListener('submit',async e=>{e.preventDefault();const name=$('
  if(await post('/api/place',{name,lat:spot.lat,lon:spot.lon})){spot=null;$('f_loc').hidden=true;real();load()}});
 addEventListener('hashchange',fromHash);
 // ---- WLAN ----
-const MSG={ok:['Gespeichert ✓','Saved ✓'],invalid:['Name 1–32 Zeichen, Passwort leer oder 8–63 Zeichen','Name 1–32 characters, password empty or 8–63 characters'],
+const MSG={ok:['Gespeichert ✓','Saved ✓'],badname:['Nur Buchstaben, Ziffern und Bindestrich','Letters, digits and hyphens only'],invalid:['Name 1–32 Zeichen, Passwort leer oder 8–63 Zeichen','Name 1–32 characters, password empty or 8–63 characters'],
  full:['Liste voll (8 Netze), bitte erst eins löschen','List full (8 networks), please delete one first'],notfound:['Nicht gefunden','Not found'],
  fullplaces:['Liste voll (8 Orte), bitte erst einen löschen','List full (8 places), please delete one first']};
 async function post(u,d,quiet){let r=null;try{r=(await (await fetch(u,{method:'POST',body:new URLSearchParams(d)})).json()).r}catch(e){}
@@ -436,6 +441,7 @@ $('scanBtn').addEventListener('click',async()=>{scanBusy=true;scanText();const u
 const badPw=p=>p&&(p.length<8||p.length>63);
 $('f_net').addEventListener('submit',async e=>{e.preventDefault();const ssid=$('ssid').value.trim(),pw=$('npw').value;
  if(badPw(pw)){note(false,T(...MSG.invalid));return}if(await post('/api/wifi',{ssid,pw})){$('ssid').value='';$('npw').value=''}});
+$('f_host').addEventListener('submit',async e=>{e.preventDefault();$('host').blur();await post('/api/host',{name:$('host').value.trim()})});
 $('f_ap').addEventListener('submit',async e=>{e.preventDefault();const pw=$('appw').value;
  if(badPw(pw)){note(false,T('Passwort: leer oder 8–63 Zeichen','Password: empty or 8–63 characters'));return}if(await post('/api/appass',{pw}))$('appw').value=''});
 // ---- Status, Protokoll, Zurücksetzen ----
@@ -446,7 +452,7 @@ function status(s){st=s;nets(s);const R=[],row=(k,v,c)=>R.push('<div class="srow
  const W={waiting:T('wartet','waiting'),clock:T('holt Uhrzeit','getting time'),loading:T('wird geladen','loading')};
  row(T('Wetter','Weather'),s.weather==='ready'?age:s.weather==='error'?esc(s.error)+(age?'<br>'+T('letzte Werte ','last values ')+age:''):W[s.weather],s.weather==='ready'?'ok':s.weather==='error'?'err':'');
  row(T('Heimnetz','Home network'),s.online?esc(s.ssid)+' ('+String(s.rssi).replace('-','−')+' dBm, '+bars(s.rssi)+')':T('nicht verbunden','not connected'),s.online?'ok':s.nets.length?'warn':'');
- if(s.online)row(T('Adresse','Address'),'weather-station.local<br>'+esc(s.ip));
+ if(s.online)row(T('Adresse','Address'),esc(s.host)+'.local<br>'+esc(s.ip));if(s.boards.length)row(T('Weitere Boards','Other boards'),s.boards.map(b=>'<a href="http://'+esc(b[1])+'/">'+esc(b[0])+'</a>').join('<br>'));if(document.activeElement!==$('host'))$('host').value=s.base;
  row(T('Setup-WLAN „Weather-Station“','Setup Wi-Fi “Weather-Station”'),s.ap?T('an','on')+', 192.168.4.1':T('aus','off'));
  row(T('Bildrate','Frame rate'),Math.round(s.fps)+' fps');row(T('Freier Speicher','Free memory'),s.heap+' KB');row(T('Laufzeit','Uptime'),dur(s.up));row('Firmware',esc(s.v));
  $('status').innerHTML=R.join('');$('apst').textContent=s.appass?T('gesetzt','set'):T('offen','open');$('mode').textContent=s.ap&&!s.online?T('Setup-WLAN','Setup Wi-Fi'):''}

@@ -24,7 +24,7 @@ void renderMessage(Canvas& c, const Options& o, const char* title, const char* d
 struct NetInfo {
   bool known = false;                // mindestens ein Netz gespeichert
   bool online = false, ap = false;
-  char ssid[33] = "", ip[16] = "", host[32] = "", apName[33] = "", apPass[64] = "";
+  char ssid[33] = "", ip[16] = "", host[40] = "", apName[33] = "", apPass[64] = "";
 };
 void renderInfo(Canvas& c, const Options& o, const NetInfo& n);
 

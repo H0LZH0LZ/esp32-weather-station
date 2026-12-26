@@ -50,7 +50,7 @@ Unterstützt wird nur das T-Display-S3 mit 1,9″-LCD (ST7789), nicht die AMOLED
 
 ### Einstellungen im Browser
 
-Im Heimnetz unter `http://weather-station.local`, im Setup-WLAN unter `http://192.168.4.1`. Ohne Board kannst du alles in der [Demo](https://h0lzh0lz.github.io/esp32-weather-station/demo/?lang=de) ausprobieren.
+Im Heimnetz unter `http://weather-station.local`, im Setup-WLAN unter `http://192.168.4.1`. Ohne Board kannst du alles in der [Demo](https://h0lzh0lz.github.io/esp32-weather-station/demo/?lang=de) ausprobieren. Mehrere Boards im selben Netz nummerieren sich selbst: Das erste heißt `weather-station-1.local`, das zweite `weather-station-2.local`. Auf `weather-station.local` hört das erste.
 
 | Einstellung | Bedeutung | Standard |
 |---|---|---|
