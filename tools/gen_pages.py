@@ -60,7 +60,9 @@ def main():
     screen = re.search(r'<div class="pcb">.*?</div>', demo).group()   # beim Wischen bleibt das Bild im Rahmen des Displays
     demo = demo.replace(screen, '<div class="board">' + screen + "</div>")
     demo = demo.replace("</head>", "<style>\n" + read("web/board.css") + "</style></head>", 1)
+    demo = demo.replace("</body>", "<script src=\"tasten.js\"></script>\n<script>boardKeys.demo('.board','.btns [data-k=boot]','.btns [data-k=key]')</script>\n</body>", 1)
     (SITE / "demo/index.html").write_text(demo, encoding="utf-8")
+    shutil.copy(ROOT / "web/tasten.js", SITE / "demo/tasten.js")   # Tasten am gezeichneten Board, auch für die Projektseite
     (SITE / "standort").mkdir(exist_ok=True)
     (SITE / "standort/index.html").write_text(read("web/locate.html"), encoding="utf-8")
     (SITE / "display.js").write_text(display, encoding="utf-8")

@@ -616,6 +616,7 @@ node tests/test_web.js          # check the pages in Chromium</code></pre>
 <footer class="copy"><a href="https://open-meteo.com/" target="_blank" rel="noopener"><span data-l="de">Wetterdaten von Open-Meteo.com</span><span data-l="en">Weather data by Open-Meteo.com</span></a> (CC BY 4.0) · Radar: Deutscher Wetterdienst (CC BY 4.0) · © Christian Holz</footer>
 
 <script type="module" src="ewt/install-button.js"></script>
+<script src="demo/tasten.js"></script>
 <script src="display.js?v=0"></script>
 <script>
 (function () {
@@ -848,6 +849,7 @@ window.addEventListener('afterprint', function () {
 (function () {
   var D = null, scene = 1, night = false, running = false, t0 = Date.now();
   var screens = $$('.lcd');
+  var PLACES = [['München', 48.137, 11.575], ['Hamburg', 53.551, 9.994], ['Köln', 50.938, 6.96]], place = 0;
 
   /* Blättern wie bei der Oszilloskop-Uhr: wischen, Punkte, Pfeile, Pfeiltasten; mit der Maus ziehen */
   var shows = $('#shows'), count = screens.length, cur = 0, dots = [];
@@ -911,7 +913,7 @@ window.addEventListener('afterprint', function () {
   function update() {
     if (!running) { return; }
     D.set('lang', lang() === 'en' ? 1 : 0);
-    D.scene(scene, night, 'München', 48.137, 11.575);   // Musterstandort für alle Bilder
+    D.scene(scene, night, PLACES[place][0], PLACES[place][1], PLACES[place][2]);   // Musterstandort für alle Bilder
     draw(true);
   }
   onLang.push(function () {
@@ -928,6 +930,13 @@ window.addEventListener('afterprint', function () {
     $('#noShow').textContent = T('Die Anzeige kann in diesem Browser nicht gestartet werden.', 'The display cannot be started in this browser.');
     update();
   });
+  // Tasten am gezeichneten Board wie am Gerät: BOOT nächste Ansicht, KEY nächster Ort
+  if (window.boardKeys) {
+    screens.forEach(function (c) {
+      boardKeys(c, { boot: function () { go(cur + 1); }, key: function () { place = (place + 1) % PLACES.length; update(); },
+        text: { boot: ['nächste Ansicht', 'next view'], key: ['nächster Ort', 'next place'] } });
+    });
+  }
   $('#weather').addEventListener('change', function () { scene = +this.value; update(); });
   $('#night').addEventListener('change', function () { night = this.value === '1'; update(); });
   if (!window.WeatherDisplay) { fail(); return; }
