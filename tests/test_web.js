@@ -29,7 +29,7 @@ const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 55.758
     const name = `${size}-${colorScheme}-${lang}`, page = await open({ ...o, colorScheme, deviceScaleFactor: 2 }, '?lang=' + lang);
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name + ': Seite zu breit');
     const small = await page.evaluate(() => [...document.querySelectorAll('main button, main select, main .seg label, main .chk, main input[type=text], main input[type=password], .list li.tap')]
-      .filter(e => e.offsetParent && e.getBoundingClientRect().height < 43.5).map(e => e.id || e.textContent));
+      .filter(e => e.offsetParent && !e.matches('.bk-line') && e.getBoundingClientRect().height < 43.5).map(e => e.id || e.textContent));   // .bk-line: nur Text, gedrückt wird am Board
     check(!small.length, name + ': Tippflächen zu klein: ' + small);
     const look = await page.evaluate(async () => { await document.fonts.ready; const c = getComputedStyle(document.documentElement), b = getComputedStyle(document.querySelector('#f_net button[type=submit]'));
       return { font: document.fonts.check('16px Raleway') && [...document.fonts].some(f => f.status === 'loaded'), empty: ['--bg', '--card', '--card2', '--fg', '--mute', '--line', '--hov', '--acc', '--accfg', '--ok', '--warn', '--err'].filter(v => !c.getPropertyValue(v)), button: b.backgroundColor }; });
@@ -57,8 +57,8 @@ const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 55.758
   await p.click('#vw3'); check(await value('views') === 8 && await p.isChecked('#vw3'), 'letzte Ansicht bleibt');
   await p.click('#defBtn'); await waits(() => cfg.p.views[0] === 31 && cfg.p.fahr[0] === 0, 'Standard');
   await p.waitForTimeout(300);
-  const before = await picture(); await p.click('[data-k=boot]'); await p.waitForTimeout(400); check(before !== await picture(), 'BOOT wechselt die Ansicht');
-  await p.click('[data-k=key]'); await waits(() => /Hamburg · wird angezeigt/.test(document.querySelector('#places').textContent), 'KEY wechselt den Ort');
+  const before = await picture(); await p.click('.bk-boot'); await p.waitForTimeout(400); check(before !== await picture(), 'BOOT wechselt die Ansicht');
+  await p.click('.bk-key'); await waits(() => /Hamburg · wird angezeigt/.test(document.querySelector('#places').textContent), 'KEY wechselt den Ort');
   await p.fill('#q', 'nix'); await p.click('#qBtn'); await waits(() => /Nichts gefunden/.test(document.querySelector('#hits').textContent), 'kein Treffer');
   await p.fill('#q', 'Neustadt'); await p.click('#qBtn'); await p.waitForSelector('#hits .tap');
   check(await p.locator('#hits b').count() === 0, 'fremder Text wird nicht als HTML gelesen');
@@ -115,16 +115,16 @@ const HITS = { results: [{ name: 'Neustadt an der Weinstraße', latitude: 55.758
   await lw(() => /Wetter geladen: Neustadt an der Weinstraße/.test(document.querySelector('#log').textContent) || (loadLog(), false), 'gesuchter Ort mit echten Werten');
   check(await l.inputValue('#dweather') === 'live' && !await l.isVisible('#dtime') && l.forecasts === 1, 'Demo auf echte Werte umgeschaltet');
   await l.waitForTimeout(400); if (out) await l.locator('#lcd').screenshot({ path: path.join(out, 'echt.png') });
-  for (let i = 0; i < 2; i++) { check(!l.radars, 'Radar erst laden, wenn die Ansicht offen ist'); await l.click('[data-k=boot]'); await l.waitForTimeout(250); }
+  for (let i = 0; i < 2; i++) { check(!l.radars, 'Radar erst laden, wenn die Ansicht offen ist'); await l.click('.bk-boot'); await l.waitForTimeout(250); }
   await lw(() => /Radar geladen: Neustadt/.test(document.querySelector('#log').textContent) || (loadLog(), false), 'echtes Radar geladen');
   await l.waitForTimeout(300); check(l.radars === 1, 'Radar nur einmal geladen'); if (out) await l.locator('#lcd').screenshot({ path: path.join(out, 'radar.png') });
   const shotNow = () => l.evaluate(() => { let h = 0; for (const v of px) h = (h * 31 + v) | 0; return h; }), was = await shotNow();
   await l.selectOption('#dweather', '3'); await l.selectOption('#dnight', '1'); await l.waitForTimeout(400); check(was !== await shotNow(), 'Beispielwetter umgeschaltet');
   check(!l.errors.length, 'echte Werte: ' + l.errors);
   const h = await open({ ...sizes.desktop }, '?lang=de');
-  await h.hover('[data-k=key]'); await h.mouse.down(); await h.waitForTimeout(800); await h.mouse.up(); await h.waitForTimeout(500);
+  await h.hover('.bk-key'); await h.mouse.down(); await h.waitForTimeout(800); await h.mouse.up(); await h.waitForTimeout(500);
   check(await h.inputValue('#bright') === '55', 'KEY lang: Helligkeit');
-  const w0 = await h.evaluate(() => px.reduce((a, v) => (a * 31 + v) | 0, 0)); await h.hover('[data-k=boot]'); await h.mouse.down(); await h.waitForTimeout(800); await h.mouse.up(); await h.waitForTimeout(500);
+  const w0 = await h.evaluate(() => px.reduce((a, v) => (a * 31 + v) | 0, 0)); await h.hover('.bk-boot'); await h.mouse.down(); await h.waitForTimeout(800); await h.mouse.up(); await h.waitForTimeout(500);
   check(w0 !== await h.evaluate(() => px.reduce((a, v) => (a * 31 + v) | 0, 0)), 'BOOT lang: WLAN-Info'); if (out) await h.locator('#lcd').screenshot({ path: path.join(out, 'info.png') });
   const lim = await open({ ...sizes.handy }, '?lang=de', { limit: true }); await lim.selectOption('#dweather', 'live');
   await lim.waitForFunction(() => { loadStatus(); return /Daily API request limit/.test(document.querySelector('#status').textContent); }, null, { polling: 300, timeout: 4000 }).then(() => check(true), () => check(false, 'Abfragegrenze wird angezeigt'));
