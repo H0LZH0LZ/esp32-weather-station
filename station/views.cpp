@@ -1,6 +1,7 @@
 #include "views.h"
 #include <stdio.h>
 #include <string.h>
+#include "config.h"
 #include "fonts/fonts.h"
 #include "icons.h"
 #include "map_data.h"
@@ -450,6 +451,7 @@ void renderInfo(Canvas& c, const Options& o, const NetInfo& n) {
   static constexpr int VALUE = 100;
   const Theme& t = theme(o.light);
   c.clear(t.bg);
+  c.text(RIGHT - textWidth(FONT_SMALL, "v" FIRMWARE_VERSION), 21, FONT_SMALL, "v" FIRMWARE_VERSION, t.muted);
   int y = 21;
   const auto title = [&](const char* s) { c.text(MARGIN, y, FONT_TEXT, s, t.text); y += 20; };
   const auto line = [&](const char* label, const char* value) {
